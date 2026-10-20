@@ -44,6 +44,13 @@
 模板及 Profile 的唯一人工维护源为 [embedded-project](templates/embedded-project/README.md)，分发副本通过同步检查保持一致。
 本仓库不收纳其他项目完整源码、公司保密资料、访问密钥或个人敏感资料。
 
+## 云端自然语言安装
+
+可让 Agent 根据任务选择所需 Skill，从固定 GitHub Release 下载并校验后安装到项目 `.agents/skills/`。
+见 [Cloud-First 使用规范与可复制示例](handbook/cloud-first-agent-onboarding.md)，无需用户手动运行安装命令。
+[Cursor 3.24.18 Windows x64 验收](handbook/cursor-native-acceptance.md) 记录用户报告的新会话发现及只读调用，
+明确区分 Project Init 跨会话证据与 C Module 业务生成 NOT RUN；不宣称自动更新或所有 Agent 兼容。
+
 ## 安装 Skill
 
 三个 Skill 的统一发现、可重现打包与受控安装见 [分发与兼容性手册](handbook/agent-skills-distribution.md)

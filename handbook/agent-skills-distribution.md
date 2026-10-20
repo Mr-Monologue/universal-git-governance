@@ -13,6 +13,13 @@ Git Governance v3.0.0 原发行包、许可证、内容和旧安装入口保持�
 这里生成的是同一源码的新增可重现打包方式，不替换历史发行 ZIP，也不保证与旧 ZIP 字节相同。
 两个 Draft Skill 不因可安装而成为 Stable。11 项 C 默认风格已在 Task 010 批准为 ACCEPTED，Doxygen 强制原则不变。
 
+## 云端安装入口
+
+使用者优先通过 [Cloud-First Agent Onboarding](cloud-first-agent-onboarding.md) 的自然语言示例，
+让 Agent 从固定 GitHub Release 下载、校验、安全解压并按授权安装，无需用户手动执行命令行。
+安装完成不等于原生发现；首次安装会话未发现时需新建会话核验。以下 CLI 是源码分发工具参考，
+不是用户必经步骤，也不是外部 ZIP 安装器。
+
 ## 使用前提与命令
 
 分发管理工具使用 Python 3.11+ 和仓库现有 PyYAML 6.0.3；没有网络下载、Git 操作或全局设置修改。
@@ -106,7 +113,8 @@ Copilot 可明确要求使用指定 Skill，并检查其实际读取的文件和
 
 ## 验证与证据分层
 
-下表原生状态为 Task 005 历史记录；当前 Codex 结论见 [原生验收收口](skill-native-acceptance-summary.md)，Cursor/Copilot 仍 NOT RUN。
+下表为 Task 016 更新后的范围；Codex 历史证据见 [原生汇总](skill-native-acceptance-summary.md)，
+Cursor 的用户报告来源与跨会话边界见 [兼容性矩阵](cursor-native-acceptance.md)。
 
 ```powershell
 python scripts/validate_skill_distribution.py
@@ -117,10 +125,10 @@ python -m unittest discover -s tests -v
 | --- | --- | --- |
 | 文件格式 | Catalog、源路径、许可证、frontmatter、包内相对链接与副本一致性 | 自动化验证 |
 | 独立运行 | 隔离安装后使源夹具不可用，生成 C/H 和工程骨架、运行结构验证 | 自动化验证 |
-| Codex 真实发现/调用 | 在另行授权的 Agent 会话确认技能已加载及操作结果 | NOT RUN |
-| Cursor 真实发现/调用 | 同上，不以文档推断 | NOT RUN |
-| GitHub Copilot 真实发现/调用 | 同上，不以文档推断 | NOT RUN |
-| GitHub Actions | 本地运行对应检查并解析 YAML，未 Push 不触发远端 | NOT RUN |
+| Codex 真实发现/调用 | 历史 C01—C04；保留 C01 摘录及 C02 损坏限制 | 历史 PASS，本轮不重放 |
+| Cursor 3.24.18 / Windows x64 | USER_REPORTED：三个 Skill 新会话发现/只读调用；Project Init 安装会话生成/幂等 | 所述范围 PASS；C Module 业务生成、新会话 Project Init 生成 NOT RUN |
+| GitHub Copilot 真实发现/调用 | 无原生验收依据，不从格式兼容推断 | NOT RUN |
+| GitHub Actions | Task 014 候选成功；Task 016 仅本地文档验证 | 本轮远端 NOT RUN |
 
 Windows 符号链接测试缺少权限时报告 NOT RUN，并另行测试真实 Junction；Linux CI 可执行符号链接测试，跳过 Windows 专有 Junction 场景。
 故障注入覆盖部分写入失败、安装锁写入失败、升级提升失败恢复、移除记录失败恢复。
