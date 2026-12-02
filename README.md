@@ -36,13 +36,15 @@
 [Task 011 收口索引](handbook/skill-native-acceptance-summary.md) 记录 Codex C01—C04 PASS 及原始 C02 日志损坏限制，保留 Task 008 失败历史。
 [稳定候选评审](handbook/skill-stable-readiness.md) 与 [发行准备](handbook/release-candidate-notes.md)
 仅为评审和提案，不代表 Stable 或 Release 批准。
-[embedded-c-module](skills/embedded-c-module/README.md) 为 **Draft / Preview 0.1.0**，
+[embedded-c-module](skills/embedded-c-module/README.md) 为 **Draft / Preview 0.1.1**，
 提供独立分发的模块开发工作流与 C/H 骨架生成器；使用已批准默认风格，Skill 仍为 Draft / Preview。
 [embedded-project-init](skills/embedded-project-init/README.md) 为 **Draft / Preview 0.1.0**，
 提供 firmware、embedded-fullstack、robotics 三种工程目录骨架，支持 Dry Run、冲突保护、幂等生成和只读验证。
 完整复制 Skill 后可在仓库外使用 Python 3.11+ 标准库运行；不自动执行 Git 或安装到其他工程。
 模板及 Profile 的唯一人工维护源为 [embedded-project](templates/embedded-project/README.md)，分发副本通过同步检查保持一致。
 本仓库不收纳其他项目完整源码、公司保密资料、访问密钥或个人敏感资料。
+
+v3.1.0-rc.2 的质量工具、升级步骤及维护队列见 [候选发行说明](handbook/embedded-c-quality-preview.md)。
 
 ## 云端自然语言安装
 

@@ -379,7 +379,7 @@ cc -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -c module.c
 Task 010 的 C-01～C-11 与历史 C-STYLE-01～C-STYLE-11 一一对应；历史保留于 [决策索引](OPEN_DECISIONS.md)。
 本节是默认值的唯一规范性维护源；已有项目正式规则、组织合规及目标工程限制优先。
 下表未标“建议”的值为采用本规范且无项目覆盖时的默认要求；C11 与标识符语言为建议。
-批准风格不等于发布稳定版：规范包仍为 Draft 0.1.0，Skill 仍为 Draft / Preview 0.1.0。
+批准风格不等于发布稳定版：规范包仍为 Draft 0.1.0，Skill 独立版本见分发包 SKILL.md 的 metadata，渠道为 Preview。
 
 | ID | 已批准默认值 | 项目覆盖与例外 |
 | --- | --- | --- |

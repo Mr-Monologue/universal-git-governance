@@ -2,7 +2,7 @@
 name: embedded-c-module
 description: 创建或维护嵌入式 C/H 模块、公开接口文档和驱动/实时模块时，按项目规范设计 API、编写 Doxygen 契约并验证实现。用于模块开发，不用于全工程重写或 MISRA 合规认证。
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   status: "draft"
 ---
 
@@ -29,7 +29,7 @@ metadata:
 
 ## 已批准默认风格与操作边界
 
-目标项目无正式规则时，采用 [规范正文第 16 节](references/C_CODING_STANDARD.md#16-已批准的默认风格与项目覆盖) 的已批准默认值及例外。规则正文是唯一人工维护源；Skill 保持 Draft / Preview 0.1.0，风格批准不等于稳定版发布。目标项目有其他命名需求时直接按其规则创建文件，本生成器只接受可移植的 snake_case 文件名。
+目标项目无正式规则时，采用 [规范正文第 16 节](references/C_CODING_STANDARD.md#16-已批准的默认风格与项目覆盖) 的已批准默认值及例外。规则正文是唯一人工维护源；Skill 保持 Draft / Preview 0.1.1，风格批准不等于稳定版发布。目标项目有其他命名需求时直接按其规则创建文件，本生成器只接受可移植的 snake_case 文件名。
 
 调用本 Skill 不授予覆盖、全量格式化、软件安装、Git Commit/Push 或跨项目修改权限。Git 操作遵循目标项目已有治理和本次授权；不要求安装另一 Skill 才能使用本 Skill。
 不得把 AI、Cursor、Codex 写为作者或共同作者，不编造版权人、日期或许可证。引用的 references 是脚本生成的分发副本，不在安装目录手工修订规范。

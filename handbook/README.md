@@ -12,3 +12,5 @@
 - [版本提案](release-versioning-proposal.md)、[审批清单](release-candidate-checklist.md)；提案未成为正式 Policy。
 
 返回 [工程体系入口](../README.md)。
+
+[v3.1.0-rc.2 发行说明与维护队列](embedded-c-quality-preview.md)

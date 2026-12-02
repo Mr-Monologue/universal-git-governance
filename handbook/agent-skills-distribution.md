@@ -6,7 +6,7 @@
 | Skill | 状态 | 唯一源码目录 |
 | --- | --- | --- |
 | git-governance | Stable 3.0.0 | `git-governance/` |
-| embedded-c-module | Draft / Preview 0.1.0 | `skills/embedded-c-module/` |
+| embedded-c-module | Draft / Preview 0.1.1 | `skills/embedded-c-module/` |
 | embedded-project-init | Draft / Preview 0.1.0 | `skills/embedded-project-init/` |
 
 Git Governance v3.0.0 原发行包、许可证、内容和旧安装入口保持原样。

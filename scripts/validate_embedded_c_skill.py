@@ -44,8 +44,8 @@ def validate(skill: Path = SKILL) -> list[str]:
     if not isinstance(description, str) or not 0 < len(description.strip()) <= 1024:
         errors.append('Skill description must be nonempty and <=1024 characters')
     metadata = data.get('metadata')
-    if not isinstance(metadata, dict) or metadata.get('version') != '0.1.0' or metadata.get('status') != 'draft':
-        errors.append('Skill metadata must be version 0.1.0 / draft')
+    if not isinstance(metadata, dict) or metadata.get('version') != '0.1.1' or metadata.get('status') != 'draft':
+        errors.append('Skill metadata must be version 0.1.1 / draft')
     for path in sorted(skill.rglob('*.md')):
         if not path.resolve().is_relative_to(skill):
             errors.append(f'External Markdown file: {path.name}')

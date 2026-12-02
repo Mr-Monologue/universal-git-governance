@@ -179,7 +179,9 @@ def package(name, root=ROOT, require_installable=True):
     if entry['channel'] == 'stable':
         require(version == '3.0.0', 'Git Governance must remain 3.0.0')
     else:
-        require(version == '0.1.0' and metadata['metadata'].get('status') == 'draft', 'Expected Draft 0.1.0')
+        expected_version = '0.1.1' if name == 'embedded-c-module' else '0.1.0'
+        require(version == expected_version and metadata['metadata'].get('status') == 'draft',
+                f'Expected {name} Draft {expected_version}')
     for key, content in files.items():
         text = content.decode('utf-8')
         require(not re.search(r'(?i)\b[a-z]:[\\/]|/(?:Users|home)/[^\s/]+/|\\\\[^\s\\]+\\', text),

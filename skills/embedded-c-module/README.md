@@ -1,9 +1,9 @@
-# Embedded C Module · Draft / Preview 0.1.0
+# Embedded C Module · Draft / Preview 0.1.1
 
 [Skill 入口](SKILL.md) 提供新建与维护 C/H 模块的工作流。
 它附带 [规范](references/C_CODING_STANDARD.md)、[审查清单](references/REVIEW_CHECKLIST.md)、
 [决策历史](references/OPEN_DECISIONS.md) 与 [修订背景](references/CHANGE_REVIEW.md)。
-Doxygen 强制；11 项默认风格已批准，见规范正文第 16 节。本地 Q01 改动尚待独立版本发布。
+Doxygen 强制；11 项默认风格已批准，见规范正文第 16 节。本包对应 Engineering System v3.1.0-rc.2 候选。
 
 既有正式规则优先；无规则时使用已批准默认值；Skill 保持 Draft / Preview。生成器不解析或改写目标项目配置，
 其 snake_case 文件名限制不代表所有 API 必须采用该风格；不兼容项目规则时按项目规则手工创建文件。
@@ -75,3 +75,13 @@ Checklist、待决项和修订说明分别在同一 standards 目录维护；ref
 
 轻量验证只检查包结构、frontmatter、链接、模板和副本一致性；不证明业务安全或 Doxygen 全部语义。
 修改后执行目标项目批准的编译、测试和 Doxygen，工具缺失报告 NOT RUN。
+
+## 已有项目从 0.1.0 升级
+
+向 Agent 提出：“请将本项目的 embedded-c-module 从 0.1.0 升级至 v3.1.0-rc.2 的 0.1.1 Preview。检查项目级安装位置、版本和本地修改，预览后升级。保留项目已有规则与设置，报告已安装、已发现、已调用和实际验证四项结果。”
+
+1. Agent 从指定仓库的两个固定 Release 分别下载 packages.json 和对应 ZIP。核对 Tag、候选提交、包名、大小、SHA-256 和来源。安全检查 ZIP 的顶层目录、路径、类型、大小及重复条目后，在新建隔离目录解压。
+2. 读取目标 SKILL.md 的 metadata，逐路径比较当前安装与已验证旧包的完整目录和文件内容。遇到用户修改、额外文件、链接或来源不明即停止，列出差异。若安装与完整新版相同，报告已是 0.1.1。发现 .skill-dist 受管回执时走对应受管升级流程，勿手工覆盖或伪造回执。
+3. 对普通 ZIP 安装，在同一文件系统准备完整新版目录，先将确认匹配的旧目录重命名为唯一备份，再将新版就位。中途失败恢复备份；核对版本、完整文件清单和许可证。回滚前同样确认新版目录未被用户改动，保留现场并恢复已核验旧目录。只操作本 Skill 的安装目录。
+4. 预览项目规则差异，按授权合并 assets/agents-c.md 到已有 AGENTS.md，并按手写 C/H 范围启用 assets/c-project.mdc。个人项目建议合并 assets/comments.settings.json 到项目设置，保留主题已有规则。以上均为独立的项目级操作。
+5. 在目标 Agent 当前或新会话检查发现和调用，使用已安装脚本在隔离样本上实测两个模式。后续手写 C/H 交付依照项目入口执行格式、文档、编译及测试。报告命令、范围和 PASS / FAIL / NOT RUN。

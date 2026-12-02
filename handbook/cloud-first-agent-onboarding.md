@@ -1,7 +1,7 @@
 # Cloud-First Agent Onboarding
 
 这是以 GitHub Release 为可追溯分发来源的使用规范，不是新安装器或自动更新服务。
-当前固定示例是 [v3.1.0-rc.1 Pre-release](https://github.com/Mr-Monologue/universal-git-governance/releases/tag/v3.1.0-rc.1)。
+当前固定示例是 [v3.1.0-rc.2 Pre-release](https://github.com/Mr-Monologue/universal-git-governance/releases/tag/v3.1.0-rc.2)。
 “正式分发来源”描述来源渠道，不把 Preview 包称为 Stable。来源提交、Skill 版本和状态须分别记录。
 
 ## 标准流程
@@ -34,7 +34,7 @@ Cursor 试点的会话边界与已验证范围见 [验收记录](cursor-native-a
 
 ## Preview、Stable 与回滚
 
-git-governance 保持 Stable 3.0.0；两个 Embedded Skill 保持 Draft/Preview 0.1.0。
+git-governance 保持 Stable 3.0.0；embedded-c-module 为 0.1.1 Preview，embedded-project-init 为 0.1.0 Preview。
 Preview 用于明确接受限制的试点，版本固定、保留备份；不能因为聚合 RC 可下载就承诺生产稳定性。
 Stable 也不豁免目标项目政策和验证。具体升级、迁移及发布均需单独批准。
 安装前备份旧目录及清单并验证可恢复；失败保留现场，仅经授权恢复备份或移除已确认本次新增文件。
@@ -44,7 +44,7 @@ Stable 也不豁免目标项目政策和验证。具体升级、迁移及发布�
 
 > 请先询问并确认我的目标项目路径及任务范围，读取项目已有规范。根据任务选择需要的
 > Git Governance、Embedded C Module 或 Embedded Project Init Skill。
-> 我授权你从 https://github.com/Mr-Monologue/universal-git-governance/releases/tag/v3.1.0-rc.1
+> 我授权你从 https://github.com/Mr-Monologue/universal-git-governance/releases/tag/v3.1.0-rc.2
 > 下载 packages.json 和所需 Skill ZIP；固定该版本，接受两个 Embedded Skill 的 Preview 状态，
 > 不自动选择最新版或更新。请核对 Manifest 的提交、版本、大小、SHA-256 和 ZIP 路径安全，
 > 预览后仅将完整目录安装到已确认项目的 .agents/skills/，保留许可证与安装清单。
