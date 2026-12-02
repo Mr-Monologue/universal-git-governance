@@ -3,7 +3,7 @@
 [Skill 入口](SKILL.md) 提供新建与维护 C/H 模块的工作流。
 它附带 [规范](references/C_CODING_STANDARD.md)、[审查清单](references/REVIEW_CHECKLIST.md)、
 [决策历史](references/OPEN_DECISIONS.md) 与 [修订背景](references/CHANGE_REVIEW.md)。
-Doxygen 强制；11 项默认风格已批准，见规范正文第 16 节。没有正式发布 ZIP 或 Release。
+Doxygen 强制；11 项默认风格已批准，见规范正文第 16 节。本地 Q01 改动尚待独立版本发布。
 
 既有正式规则优先；无规则时使用已批准默认值；Skill 保持 Draft / Preview。生成器不解析或改写目标项目配置，
 其 snake_case 文件名限制不代表所有 API 必须采用该风格；不兼容项目规则时按项目规则手工创建文件。
@@ -40,6 +40,29 @@ dry-run 仅读取模板、检查冲突并预览路径/内容概要，绝不创�
 这保证可捕获的普通失败回滚，不承诺断电、进程强杀或其他进程同时改写目录时的双文件事务原子性。
 退出码：0 成功/预览，2 参数或名称错误，1 文件冲突、读写或回滚失败。
 
+## 项目启用
+
+自然语言示例：“将包含 Q01 工具的已核准 embedded-c-module 包安装到本项目的 .agents/skills，先预览目标并核对版本与清单。为手写 C/H 启用项目入口，保留已有规则。用一个头文件演示格式和文档检查。”
+
+把 [AGENTS.md 片段](assets/agents-c.md) 合并到项目现有入口，按实际安装路径调整。Cursor 可选择将 [项目规则](assets/c-project.mdc) 放入项目的 `.cursor/rules/` 并缩小匹配范围。其他 Agent 可直接读同一个 SKILL.md。安装后用只读请求核对加载来源、采用规则及检查范围；原生发现需要在目标 Agent 中另行验证。
+
+## 只读质量检查
+
+从目标项目根目录运行（Python 3.11+，工具名可通过 PATH 查找）：
+
+```text
+python .agents/skills/embedded-c-module/scripts/check_quality.py docs --root . --input src --input include --exclude src/vendor --exclude src/generated
+python .agents/skills/embedded-c-module/scripts/check_quality.py format --root . --input src --input include --exclude src/vendor --exclude src/generated
+```
+
+两个模式都接受 `--tool` 指定可执行文件。输入和排除项可重复，按工程根解析，目录递归收集 C/H。指定维护范围时排除 HAL、CMSIS、SDK、CubeMX、依赖和构建产物。退出码 0 表示 PASS，1 表示 FAIL，2 表示 NOT RUN 或参数错误。报告列出文件、工具版本、命令和诊断。
+
+**文档。** 工具将选定文件的快照放在私有临时目录，通过 Doxygen 原生诊断及 XML 检查文件头、头文件公开声明、参数名及返回值。以 `EXTRACT_ALL` 获取未文档化对象；重要公开宏应放在公开头文件，选择私有头时先确认适用范围。用 `--doxyfile config/Doxyfile` 可导入 PREDEFINED、MACRO_EXPANSION、EXPAND_ONLY_PREDEF、EXPAND_AS_DEFINED 和 ENABLE_PREPROCESSING。其他设置不导入，输出位置和过滤器由检查器隔离；带 @INCLUDE 的配置需先提供展开的解析配置。按需要对各构建配置分别运行。预处理分支、复杂扩展、匿名类型、成员的物理意义、回调上下文及注释与实现的一致性需另行审查。例如“发送立即返回”的说明应和队列满时的等待路径一起交给代码审查。
+
+**格式。** 每个文件须有工程内祖先目录上的有效配置。工具以文件实际位置调用 clang-format 查询有效样式，再执行 dry-run 和 Werror。按项目配置检查，项目约定由交付报告记录；源文件中的局部格式禁用标记、命名和模块前缀需人工核对。配置仅位于兄弟目录时报告 NOT RUN。所有检查均不改写 C/H 或项目 Doxyfile。
+
+**编辑器显示。** 将 [正体注释配置](assets/comments.settings.json) 的两组规则合并到项目 `.vscode/settings.json`，或工作区文件现有 `settings` 对象。保留已有键、数组项和主题专用规则，将新的注释 TextMate 规则排在已有冲突规则之后。语义 token 的 comment 规则显式取消斜体。在 Cursor / VS Code 分别打开普通注释和 Doxygen 注释，使用 Inspect Editor Tokens and Scopes 核对主题实际使用的 scope 与语义 token。仅在项目级补充匹配项；用户级设置会影响其他工程，勿自动写入。字体、主题和源码注释语法保持项目选择。
+
 ## 规范维护与验证
 
 规范正文唯一人工维护源是工程体系仓库的 `standards/embedded-c/C_CODING_STANDARD.md`。
@@ -47,7 +70,7 @@ Checklist、待决项和修订说明分别在同一 standards 目录维护；ref
 在工程体系仓库运行 `python scripts/sync_embedded_c_skill.py` 同步，
 运行 `python scripts/sync_embedded_c_skill.py --check` 逐字节检查，CI 只用后者。
 同步也复制 [LICENSE](LICENSE) 和 [默认格式配置](references/config/.clang-format)，不添加另一份手工规则源。
-无项目覆盖时可向 clang-format 传入 `--style=file:<Skill目录>/references/config/.clang-format`；不改写目标项目配置。
+项目批准采用通用默认值后，可将该配置放到手写源码的共同祖先目录。只验证分发配置时可向 clang-format 传入 `--style=file:<Skill目录>/references/config/.clang-format`；不改写目标项目配置。
 独立安装包不需要运行维护同步工具，也不依赖仓库外资源。
 
 轻量验证只检查包结构、frontmatter、链接、模板和副本一致性；不证明业务安全或 Doxygen 全部语义。

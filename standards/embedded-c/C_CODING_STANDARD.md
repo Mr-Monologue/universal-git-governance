@@ -227,6 +227,45 @@ adc_scale_status adc_scale_convert_mv(uint16_t raw_code,
 
 只写 `@param data 输入数据`、`@return 返回结果` **不合格**：必须说明数据的意义、单位、范围、错误条件或输出约束（只填写有实际意义的项目）。如不适用，无须每个函数机械添加所有标签。
 
+### 类型、回调与配置项
+
+无参数的函数省略 `@param`，返回 `void` 的函数省略返回值说明。对于声明处已有的契约，定义处仅补充实现约束。参数方向、单位、范围、NULL 约定、失败时输出、副作用、阻塞、所有权与有效期按接口实际行为填写。
+
+```c
+/** @brief 每个采样帧的用途。 */
+typedef enum {
+    SAMPLE_VALID, /**< 数据有效，可供调用方消费。 */
+    SAMPLE_LOST   /**< 数据已丢弃，负载无效。 */
+} sample_state;
+
+/** @brief 单通道负载，调用方按帧格式选择有效成员。 */
+typedef union {
+    unsigned int raw; /**< 原始计数，无量纲。 */
+    int mv;           /**< 换算电压，单位 mV。 */
+} sample_value;
+
+/** @brief 一次采样的结果。 */
+typedef struct {
+    sample_state state; /**< 负载有效性。 */
+    sample_value value; /**< 仅在 SAMPLE_VALID 时读取。 */
+} sample_frame;
+
+/** @brief 消费一次采样，在采集任务中同步调用，禁止阻塞。
+ * @param[in] frame 借用的只读帧，仅在回调期间有效。
+ */
+typedef void (*sample_callback)(const sample_frame *frame);
+
+/** @brief 注册采样回调，仅允许在启动采集任务前调用。
+ * @param[in] callback 回调在采集停止前保持有效，NULL 表示禁用。
+ */
+void sample_set_callback(sample_callback callback);
+
+/** @brief 采样缓冲区容量，单位为帧。 */
+#define SAMPLE_CAPACITY 16U
+```
+
+对配置开关、频率、电压、电流、超时、容量、协议字段及具名常量，说明使用方需要知道的取值、单位和生效条件。普通实现注释适合记录简单私有辅助函数的设计缘由。共享状态、中断入口、数值转换、时序及硬件限制应解释同步方式、边界条件或依据。
+
 ### 10.4 算法与公式的注释要求
 
 - **先定义变量**：英文标识符、数学符号、单位、物理意义、取值约定。
@@ -250,6 +289,20 @@ WARN_AS_ERROR         = FAIL_ON_WARNINGS
 执行时需对照已安装 Doxygen 版本确认配置项支持情况。**严格文档告警门禁仅对纳入本项目文档范围的用户维护代码强制执行**；第三方 HAL/SDK、代码生成文件可用 `EXCLUDE` 或独立配置，避免不必要的海量告警。
 
 对于 Doxygen 无法表达的性能上界、具体安全证明、单元测试结果，要用测试/分析文档补充，而不是把 `@warning` 当成认证证据。
+
+源码契约使用 Doxygen。架构、流程、设计和验证记录继续使用 Markdown。若项目选择用 Doxygen 发布 Markdown，单独建立页面构建配置，例如：
+
+```ini
+INPUT = docs
+FILE_PATTERNS = *.md
+RECURSIVE = YES
+OUTPUT_DIRECTORY = build/doc-pages
+GENERATE_HTML = YES
+GENERATE_LATEX = NO
+WARN_AS_ERROR = FAIL_ON_WARNINGS
+```
+
+发布这些页面前，从 HTML 入口检查页面导航、交叉链接、代码块与表格的实际渲染。
 
 ## 11. 日志与可观测性
 

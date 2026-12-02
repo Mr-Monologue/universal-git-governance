@@ -21,7 +21,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / 'skills/embedded-c-module'
 REQUIRED = ('SKILL.md', 'README.md', 'LICENSE', 'assets/module.h.tpl', 'assets/module.c.tpl',
-            'scripts/new_c_module.py', 'references/C_CODING_STANDARD.md',
+            'scripts/new_c_module.py', 'scripts/check_quality.py', 'assets/comments.settings.json',
+            'assets/c-project.mdc', 'assets/agents-c.md', 'references/C_CODING_STANDARD.md',
             'references/REVIEW_CHECKLIST.md', 'references/OPEN_DECISIONS.md',
             'references/CHANGE_REVIEW.md', 'references/STYLE_DECISION_REVIEW.md',
             'references/examples/style-review/README.md', 'references/config/.clang-format')
