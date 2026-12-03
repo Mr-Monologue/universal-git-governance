@@ -24,6 +24,13 @@ jobs:
         run: python scripts/validate.py
       - name: Validate repository scaffold
         run: python scripts/validate_repository.py
+      - name: Install C quality check tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format doxygen
+          gcc --version
+          clang-format --version
+          doxygen --version
       - name: Run repository unit tests
         run: python -m unittest discover -s tests -v
       - name: Validate Embedded C standard

@@ -44,5 +44,12 @@ C02 补充材料是 `evidence/Task011A/c02-prerequisite.json`、`independent-str
 C03 工具结果是 `skill-project/generated-firmware/08_Verification/C03_REPORT.md`、`c03-results.json`。
 原始 C02 未修复/覆盖；后续完整日志不能替代它。外层 CLI 事件流不冒称内部会话文件。
 原始日志、用户名绝对路径和构建制品不进入本索引。
-Cursor/Copilot、目标 MCU/ISR、MISRA 认证均 NOT RUN。C01 是冻结风格前历史，当前 11 项保持 ACCEPTED。
+上述为 Task 012 时点记录；Cursor 后续范围见下节。Copilot、目标 MCU/ISR、MISRA 认证仍 NOT RUN。C01 是冻结风格前历史，当前 11 项保持 ACCEPTED。
+
+## Task 016：Cursor 用户报告补充（2026-10-21）
+
+[Cursor 验收记录及兼容性矩阵](cursor-native-acceptance.md) 归档 Cursor 3.24.18 / Windows x64、
+v3.1.0-rc.1 的 USER_REPORTED 试点结果，不冒称取得原生日志。三个 Skill 新会话发现与只读调用通过；
+C Module 业务生成 NOT RUN。Project Init 生成在安装会话，发现后新会话仅只读验证，不能合并成一次原生生成验收。
+[Cloud-First 使用规范](cloud-first-agent-onboarding.md) 区分安装、发现、调用和功能验证。
 返回 [候选评审](skill-stable-readiness.md)。
