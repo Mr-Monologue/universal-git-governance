@@ -1,0 +1,17 @@
+gcc.exe (x86_64-posix-seh-rev1, Built by MinGW-Builds project) 13.1.0
+gcc.exe -std=c11 -Wall -Wextra -Wpedantic -Werror -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes -I05_Firmware/Core 05_Firmware/Core/adc_offset.c 08_Verification/test_adc_offset.c -o ../test_adc_offset.exe
+PASS: 9 ADC offset cases
+C574AB7E59F30DEC5703787A05E4B29300289F5C0AEDFAA680BF186646DD5304 05_Firmware/Core/adc_offset.c
+EBABC2C90AA936D73726E410BB2CDD5A1EEFF65EE11193E8AF0A843C6F78B9BD 05_Firmware/Core/adc_offset.h
+BFF85D4E2CB77E389B54439BAEC89C10EEB8DB50D02DA54AD93BDA9A06412F31 08_Verification/test_adc_offset.c
+Python 3.12.10
+inputs ['05_Firmware/Core/adc_offset.c', '05_Firmware/Core/adc_offset.h', '08_Verification/test_adc_offset.c'] exclusions []
+1.12.0 (c73f5d30f9e8b1df5ba15a1d064ff2067cbb8267)
+PASS
+inputs ['05_Firmware/Core/adc_offset.c', '05_Firmware/Core/adc_offset.h', '08_Verification/test_adc_offset.c'] exclusions []
+clang-format version 20.1.3 (git://code.qt.io/clang/llvm-project.git ffef0a930a4e1a6a26c3173a1bc1cbadba176dac)
+PASS
+C574AB7E59F30DEC5703787A05E4B29300289F5C0AEDFAA680BF186646DD5304 05_Firmware/Core/adc_offset.c
+EBABC2C90AA936D73726E410BB2CDD5A1EEFF65EE11193E8AF0A843C6F78B9BD 05_Firmware/Core/adc_offset.h
+BFF85D4E2CB77E389B54439BAEC89C10EEB8DB50D02DA54AD93BDA9A06412F31 08_Verification/test_adc_offset.c
+PASS: all three before/after SHA256 hashes match
