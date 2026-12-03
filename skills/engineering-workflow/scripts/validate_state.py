@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import re
 import sys
 
 
@@ -57,6 +58,91 @@ def index(items, key):
         require(label(ident) and ident not in result, f"invalid or duplicate {key}: {ident}")
         result[ident] = item
     return result
+
+
+def feature_branch(name):
+    """A literal Git branch under feature/, never a refspec or revision expression."""
+    if not name.startswith("feature/") or name.endswith(".") or ".." in name or "@{" in name:
+        return False
+    if re.search(r"[\x00-\x20\x7f~^:?*\[\\]", name):
+        return False
+    return all(part and not part.startswith(".") and not part.endswith(".lock") for part in name.split("/"))
+
+
+def delivery_contract(c):
+    plan = c.get("git_delivery")
+    if plan is None:
+        return
+    fields(plan, "mode branch remote paths executor verifier")
+    require(plan["mode"] in ("local", "remote") and label(plan["branch"]), "invalid delivery target")
+    if plan["mode"] == "remote":
+        require(label(plan["remote"]) and feature_branch(plan["branch"]),
+                "expected a named remote and a feature branch")
+    else:
+        require(plan["remote"] is None, "local delivery has no remote target")
+    require(labels(plan["paths"]) and len(set(plan["paths"])) == len(plan["paths"]), "missing or duplicate delivery paths")
+    for path in plan["paths"]:
+        require(not re.match(r"[/\\]|[A-Za-z]:", path) and "\\" not in path
+                and all(part not in ("", ".", "..") for part in path.split("/")), "expected repository-relative file")
+    require(all(plan[k] in c["roles"] for k in ("executor", "verifier")), "unknown delivery role")
+    auth = c["authorization"]
+    ops = (set(auth["allowed"]) - set(auth["prohibited"])) & {"stage", "commit", "push"}
+    require("push" not in ops or plan["mode"] == "remote", "push requires an explicit remote target")
+    require(not ops or label(c["authorization"]["reference"]), "missing delivery authorization reference")
+
+
+def git_revision(value):
+    return label(value) and re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", value) and int(value, 16) != 0
+
+
+def check_delivery(c, s):
+    plan = c.get("git_delivery")
+    record = s.get("git_delivery")
+    if plan is None:
+        require(record is None, "delivery record without a contract")
+        return
+    accepted = s["state"] == "ACCEPTED"
+    if record is None:
+        require(not accepted, "pending Git delivery: missing checkpoint evidence")
+        return
+    fields(record, "branch actions")
+    require(record["branch"] == plan["branch"], "delivery branch mismatch")
+    actions = index(record["actions"], "operation")
+    for op, action in actions.items():
+        auth = c["authorization"]
+        require(op in ("stage", "commit", "push") and op in auth["allowed"] and op not in auth["prohibited"],
+                f"unauthorized delivery operation: {op}")
+        role = plan["executor"]
+        require(action.get("role") == role and action.get("actor") == c["roles"][role]
+                and label(action.get("evidence")), f"{op}: wrong executor or missing evidence")
+        if op == "push":
+            require(action.get("remote") == plan["remote"] and action.get("branch") == plan["branch"],
+                    "push target outside authorization")
+    if not accepted:
+        return
+    fields(record, "commit committed_paths pending_paths scope_evidence verified_by")
+    sha = record["commit"]
+    require(git_revision(sha) and sha == s["candidate"], "delivery commit/candidate mismatch")
+    require(git_revision(s["git_baseline"]) and s["git_baseline"] != sha,
+            "delivery must change task paths from a distinct baseline commit")
+    require(record["pending_paths"] == [] and labels(record["committed_paths"])
+            and sorted(record["committed_paths"]) == sorted(plan["paths"]) and label(record["scope_evidence"]),
+            "pending or out-of-scope task paths in delivery")
+    require({"stage", "commit"} <= actions.keys(), "missing authorized stage/commit evidence")
+    require(actions["commit"].get("revision") == sha, "commit action revision mismatch")
+    require(all(v.get("revision") == sha for v in s["verification"]), "verification revision differs from delivery")
+    verifier = record["verified_by"]
+    role = plan["verifier"]
+    fields(verifier, "role actor evidence")
+    require(verifier["role"] == role and verifier["actor"] == c["roles"][role] and label(verifier["evidence"]),
+            "wrong delivery verifier or missing evidence")
+    if plan["mode"] == "remote":
+        remote = record.get("remote")
+        fields(remote, "name branch tip contains evidence")
+        require(remote["name"] == plan["remote"] and remote["branch"] == plan["branch"]
+                and git_revision(remote["tip"]) and remote["tip"] != s["git_baseline"]
+                and remote["contains"] == sha and label(remote["evidence"]),
+                "missing target remote branch containment evidence")
 
 
 def contract(data):
@@ -132,6 +218,7 @@ def events(state):
 
 def validate(c, s):
     criteria = contract(c)
+    delivery_contract(c)
     fields(s, "task_id contract_version stage state git_baseline candidate review_scope issues rounds "
               "full_reviews_used remaining cluster_rounds_used verification checkpoint events")
     require(all(c[k] == s[k] for k in ("task_id", "contract_version", "stage")), "contract/state mismatch")
@@ -216,6 +303,7 @@ def validate(c, s):
         require(not blocking and not decisions, "open blocking issue or required decision")
         require(label(s["candidate"]) and (used or not b["full_reviews"]), "missing candidate or required review")
         require(all(v["result"] == "PASS" for v in verification.values()), "required verification not PASS")
+    check_delivery(c, s)
 
 
 def compare(c, s, old_c, old):
@@ -293,6 +381,8 @@ def main():
               "REVIEWING": "review current evidence within scope", "REPAIRING": "continue the authorized round",
               "ACCEPTED": "stop", "BLOCKED": "wait for blocker evidence", "DECISION_REQUIRED": "obtain owner decision",
               "REASSESSMENT_REQUIRED": "prepare reassessment report"}
+    if c.get("git_delivery") and s["state"] == "REVIEWING":
+        action["REVIEWING"] = "verify scoped Git delivery and tested revision; delegate authorized pending operations"
     print("PASS: consistent record; permitted next:", action[s["state"]])
     return 0
 

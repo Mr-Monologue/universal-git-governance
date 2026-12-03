@@ -8,6 +8,44 @@
 
 ## 状态与转换
 
+### Git 交付约定
+
+开工时区分无版本交付的实验、仅本地提交、指定远端 Feature 交付。短契约可用一行写清分支、远端、任务路径、交付节点、执行/验证角色、逐项授权及证据。Owner 可一次授予本任务的 stage、commit、push 中的指定动作；有效范围内直接派工。缺少 Push 授权时保留本地提交，等待 Owner 决定。Merge、main 晋升、Tag、Release 和历史改写仍各自单独授权。
+
+结构化契约使用可选的 `git_delivery`。旧契约缺少此字段或值为 null 时沿用原有退出条件。有版本要求时按下例填写，`paths` 列出本次应交付的仓库相对文件（含新增、删除和重命名前后路径）。在原有 authorization.allowed / prohibited 中用精确动作名 stage、commit、push 登记 Owner 的授权和禁令，reference 定位原始授权。禁令优先。执行者负责将人类授权与项目限制准确映射到动作名，有歧义先暂停。缺少 Push 授权的远端交付要求也可记录。
+
+```json
+{
+  "authorization":{"reference":"Owner 对本任务的授权记录","allowed":["stage","commit","push"],"prohibited":[]},
+  "git_delivery":{"mode":"remote","branch":"feature/count","remote":"origin","paths":["src/count.c"],"executor":"implementer","verifier":"reviewer"}
+}
+```
+
+本地提交使用 `mode: local`、`remote: null`。在开工、实现者交回功能、里程碑、结束或切换、恢复会话时均核对指定工作树。用 `git status --short --untracked-files=all`、工作树 Diff、整个暂存区 Diff、基线到候选的路径和提交记录区分任务内外成果。ahead/behind 仅描述提交。保留其他任务文件及日志，已有无关暂存项时暂停提交并协调索引。按可验证里程碑提交。
+
+在 ACCEPTED 前，状态中的 `git_delivery` 记录实查结果。示例结构如下，SHA 占位符须换为完整真实值。逐项 `verification[].revision` 与 `candidate` 均指向交付提交；如测试先于提交，验证被测内容与该提交一致或在该版本复测。核对基线到提交的实际文件以及剩余任务内改动。对约定的远端和分支查询实时 ref（如 `git ls-remote --heads`），必要时取得对应对象，以相等或 `git merge-base --is-ancestor` 的成功结果证明包含关系。记录所查 tip、包含的提交和查询证据。若远端已经包含该版本，保存实查结果即可。如确有 Push，须登记执行角色及授权。
+
+```json
+{
+  "branch": "feature/count", "commit": "<提交 SHA>",
+  "committed_paths": ["src/count.c"], "pending_paths": [],
+  "scope_evidence": "基线到提交的路径及工作树、索引检查记录",
+  "actions": [
+    {"operation":"stage","role":"implementer","actor":"实现者姓名","evidence":"暂存清单"},
+    {"operation":"commit","role":"implementer","actor":"实现者姓名","revision":"<提交 SHA>","evidence":"提交记录"},
+    {"operation":"push","role":"implementer","actor":"实现者姓名","remote":"origin","branch":"feature/count","evidence":"指定 Feature 推送回执"}
+  ],
+  "verified_by": {"role":"reviewer","actor":"审查者姓名","evidence":"核查记录"},
+  "remote": {"name":"origin","branch":"feature/count","tip":"<远端 SHA>","contains":"<提交 SHA>","evidence":"远端 ref 及祖先关系查询记录"}
+}
+```
+
+功能通过但交付待办时保留功能 PASS 和当前检查点，交付未齐不得转 ACCEPTED。状态验证器仅比对契约和记录；现场查询和证据真实性由执行、验证角色负责。
+
+待办记录先填实际 branch 与已发生的 actions（可为空）；收口时补齐其余证据。actor 取自契约 roles 对应项，actions 汇总该候选各类操作及证据位置。无远端要求的任务省略远端证据。对于无版本交付的实验，仍在交接时说明工作树范围。
+
+结构化远端交付门禁适用于仓库约定的 `feature/*`，特殊分支走相应的独立授权流程。记录完整的 git_baseline 提交 SHA；若提交与基线相同，其差异中不可能包含所声明的源码改动。
+
 一次转换追加一条记录：序号、前后状态、执行者及角色、契约版本、理由及证据引用。初始状态 PLANNED。下表中的“受阻前状态”指已经保存的检查点。未列出的跳转应先提交决策，保留原记录。
 
 | 从 | 到 | 条件与必要证据 |

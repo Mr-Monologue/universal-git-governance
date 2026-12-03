@@ -29,5 +29,6 @@
     "next_action": "填写实际基线、角色与授权依据后开工",
     "resume_state": null
   },
+  "git_delivery": null,
   "events": []
 }

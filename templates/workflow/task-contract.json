@@ -42,5 +42,6 @@
       "未授权的 Git 写操作"
     ]
   },
+  "git_delivery": null,
   "amendments": []
 }

@@ -104,6 +104,80 @@ class WorkflowTests(unittest.TestCase):
         move(self.state, "ACCEPTED")
         self.assertIn("stop", self.validate(previous))
 
+    def delivery(self, remote=True):
+        sha = "a" * 40
+        branch = "feature/count"
+        executor = self.contract["roles"]["implementer"]
+        verifier = self.contract["roles"]["reviewer"]
+        plan = dict(mode="remote" if remote else "local", branch=branch, remote="origin" if remote else None,
+                    paths=["count.py"], executor="implementer", verifier="reviewer")
+        self.contract["git_delivery"] = plan
+        self.contract["authorization"]["allowed"].extend(["stage", "commit"])
+        self.state["git_baseline"] = "1" * 40
+        self.state["issues"][0]["status"] = "CLOSED"
+        self.state["candidate"] = self.state["verification"][0]["revision"] = sha
+        actions = [dict(operation=op, role="implementer", actor=executor, evidence="scoped index and commit")
+                   for op in ("stage", "commit")]
+        actions[1]["revision"] = sha
+        record = dict(branch=branch, commit=sha, committed_paths=["count.py"], pending_paths=[],
+                      scope_evidence="scoped status and diff; unrelated notes and logs excluded", actions=actions,
+                      verified_by=dict(role="reviewer", actor=verifier, evidence="candidate comparison"))
+        if remote:
+            self.contract["authorization"]["allowed"].append("push")
+            actions.append(dict(operation="push", role="implementer", actor=executor, remote="origin",
+                                branch=branch, evidence="feature delivery receipt"))
+            record["remote"] = dict(name="origin", branch=branch, tip=sha, contains=sha, evidence="target ref query")
+        self.state["git_delivery"] = record
+        move(self.state, "ACCEPTED")
+        return plan, record
+
+    def test_dirty_task_even_when_heads_match(self):
+        _, record = self.delivery()
+        record["pending_paths"] = ["count.py"]
+        self.assertIn("pending or out-of-scope", self.validate(code=1))
+        record["pending_paths"] = []
+        self.state["git_baseline"] = record["commit"]
+        self.assertIn("distinct baseline", self.validate(code=1))
+        self.state["events"].pop()
+        self.state["checkpoint"]["sequence"] -= 1
+        self.state["state"] = "REVIEWING"
+        self.assertIn("delegate authorized pending operations", self.validate())
+
+    def test_required_remote_missing_or_stale(self):
+        _, record = self.delivery()
+        record["remote"]["contains"] = "b" * 40
+        self.assertIn("containment", self.validate(code=1))
+        record["remote"].update(contains=record["commit"], tip=self.state["git_baseline"])
+        self.assertIn("containment", self.validate(code=1))
+
+    def test_executor_and_push_authorization(self):
+        plan, record = self.delivery()
+        push = record["actions"][-1]
+        push.update(role="orchestrator", actor=self.contract["roles"]["orchestrator"])
+        self.assertIn("wrong executor", self.validate(code=1))
+        push.update(role="implementer", actor=self.contract["roles"]["implementer"])
+        self.contract["authorization"]["prohibited"].append("push")
+        self.assertIn("unauthorized delivery operation: push", self.validate(code=1))
+        self.contract["authorization"]["prohibited"].remove("push")
+        self.contract["authorization"]["allowed"].remove("push")
+        self.assertIn("unauthorized delivery operation: push", self.validate(code=1))
+        for invalid in ("hotfix/count", "feature/count:refs/heads/main"):
+            plan["branch"] = record["branch"] = record["remote"]["branch"] = push["branch"] = invalid
+            self.assertIn("feature branch", self.validate(code=1))
+
+    def test_scoped_remote_delivery_and_tested_version(self):
+        _, record = self.delivery()
+        record["remote"]["tip"] = "b" * 40  # A containing descendant is also a valid target.
+        self.assertIn("permitted next: stop", self.validate())
+        self.state["verification"][0]["revision"] = "c" * 40
+        self.assertIn("verification revision", self.validate(code=1))
+
+    def test_local_delivery_and_unrelated_files(self):
+        _, record = self.delivery(remote=False)
+        self.assertIn("permitted next: stop", self.validate())
+        record["committed_paths"].append("logs/run.log")
+        self.assertIn("out-of-scope", self.validate(code=1))
+
     def test_two_rounds_and_renumbered_root(self):
         previous = deepcopy(self.state)
         move(self.state, "REPAIRING")
