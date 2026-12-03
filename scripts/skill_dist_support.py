@@ -12,7 +12,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = {'git-governance': ('git-governance', 'stable'),
             'embedded-c-module': ('skills/embedded-c-module', 'preview'),
-            'embedded-project-init': ('skills/embedded-project-init', 'preview')}
+            'embedded-project-init': ('skills/embedded-project-init', 'preview'),
+            'engineering-workflow': ('skills/engineering-workflow', 'preview')}
 EXCLUDED = {'.git', '.venv', '__pycache__', '.pytest_cache', '.DS_Store', 'Thumbs.db'}
 RESERVED = {'con', 'prn', 'aux', 'nul', *(f'com{i}' for i in range(1, 10)),
             *(f'lpt{i}' for i in range(1, 10))}
@@ -123,7 +124,7 @@ def catalog(root=ROOT):
         source = safe_path(root / item['source_dir'])
         require(source.is_dir(), f'Missing source: {source}')
         result[name] = item
-    require(set(result) == set(EXPECTED), 'Catalog must enumerate exactly three Skills')
+    require(set(result) == set(EXPECTED), 'Catalog must enumerate all canonical Skills')
     return result
 
 
@@ -136,6 +137,7 @@ def package(name, root=ROOT, require_installable=True):
         from .sync_embedded_project_skill import COPIES as PROJECT_COPIES
         from .validate_embedded_c_skill import REQUIRED as C_REQUIRED
         from .validate_embedded_project_skill import REQUIRED as PROJECT_REQUIRED
+        from .sync_workflow_skill import copies as workflow_copies
     else:
         from validate import frontmatter
         from validate_embedded_c import check_document
@@ -143,6 +145,7 @@ def package(name, root=ROOT, require_installable=True):
         from sync_embedded_project_skill import COPIES as PROJECT_COPIES
         from validate_embedded_c_skill import REQUIRED as C_REQUIRED
         from validate_embedded_project_skill import REQUIRED as PROJECT_REQUIRED
+        from sync_workflow_skill import copies as workflow_copies
     entries = catalog(root)
     require(name in entries, 'Unknown Skill')
     entry = entries[name]
@@ -157,6 +160,10 @@ def package(name, root=ROOT, require_installable=True):
     elif name == 'embedded-project-init':
         required.update(PROJECT_REQUIRED)
         copies = PROJECT_COPIES
+    elif name == 'engineering-workflow':
+        required.update(('README.md', 'assets/project-agents.md', 'scripts/validate_state.py', 'scripts/preflight.py'))
+        for key, expected in workflow_copies(root):
+            require(files.get(key) == expected, f'Workflow source/copy drift: {key}')
     else:
         required.update(('references/GIT_GOVERNANCE.md', 'adapters/cursor/git-branch-policy.mdc'))
     require(required <= files.keys(), f'Missing resources: {sorted(required - files.keys())}')

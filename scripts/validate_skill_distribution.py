@@ -22,7 +22,7 @@ def main():
     except (OSError, ValueError) as error:
         print(f'FAIL: {error}', file=sys.stderr)
         return 1
-    print('PASS: 3 catalog entries, canonical sources, metadata/resources, links, copies and reproducible ZIPs')
+    print('PASS: catalog entries, canonical sources, metadata/resources, links, copies and reproducible ZIPs')
     return 0
 
 
