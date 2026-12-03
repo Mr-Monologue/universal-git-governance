@@ -1,0 +1,72 @@
+{
+  "task_id": "EXAMPLE-COUNT",
+  "contract_version": 1,
+  "stage": "S2",
+  "state": "REVIEWING",
+  "git_baseline": "fixture-base",
+  "candidate": "fixture-r1",
+  "review_scope": [
+    "I-7 的尾部处理 Diff",
+    "计数调用方",
+    "无换行及空输入"
+  ],
+  "issues": [
+    {
+      "id": "I-7",
+      "evidence": "夹具 E0：两条输入末行无换行，旧候选得到 1",
+      "requirement": "A1",
+      "cluster": "end-flush",
+      "hypothesis": "最后一个缓冲区未提交",
+      "classification": "BLOCKING",
+      "reason": "当前计数目标未满足",
+      "status": "IN_REPAIR",
+      "round_ids": [
+        "R1"
+      ],
+      "reopen_if": "相同尾部路径再次产生漏计证据"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "R1",
+      "clusters": [
+        "end-flush"
+      ],
+      "change": "在结束事件提交剩余输入",
+      "verification": "E1",
+      "incremental_review": "待核对"
+    }
+  ],
+  "full_reviews_used": 1,
+  "remaining": {
+    "full_reviews": 0,
+    "task_repair_rounds": 1
+  },
+  "cluster_rounds_used": {
+    "end-flush": 1
+  },
+  "verification": [
+    {
+      "acceptance_id": "A1",
+      "result": "PASS",
+      "evidence": "夹具 E1：三条输入得 3，空输入得 0；另复测 E0 的两条输入得 2"
+    }
+  ],
+  "checkpoint": {
+    "sequence": 8,
+    "last_action": "已验证 R1 并完成质量检查",
+    "next_action": "独立核对 E1 与尾部 Diff",
+    "resume_state": null
+  },
+  "events": [
+    {
+      "sequence": 8,
+      "from": "QUALITY_CHECK",
+      "to": "REVIEWING",
+      "actor": "交接者 / Orchestrator",
+      "contract_version": 1,
+      "reason": "R1 验证完毕，移交定向复核",
+      "evidence": "E1 与夹具质量记录 Q1（通过）"
+    }
+  ]
+}

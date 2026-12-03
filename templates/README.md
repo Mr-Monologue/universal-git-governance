@@ -13,3 +13,5 @@
 支持 Dry Run、无覆盖冲突保护及幂等检查，不影响现有 Git Governance 或 C Module Skill。
 
 返回 [工程体系入口](../README.md)。
+
+工作流任务可从[轻量契约](workflow/task-contract.md)或[结构化契约](workflow/task-contract.json)起步；其余模板用于[交接状态](workflow/task-state.json)、[共享 Backlog](workflow/backlog.md)和[架构复审](workflow/architecture-reassessment.md)。

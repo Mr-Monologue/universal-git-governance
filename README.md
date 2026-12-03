@@ -8,17 +8,19 @@
 
 | 目录 | 职责 | 状态 |
 | --- | --- | --- |
-| [standards](standards/README.md) | Standard：长期有效的编码、测试和文档规范 | Embedded C Draft v0.1.0 |
+| [standards](standards/README.md) | Standard：长期有效的工程规范 | Embedded C Draft v0.1.0、Workflow Governance |
 | [skills](skills/README.md) | Skill：可执行任务流程与技能索引 | Scaffold；已发布技能见下文 |
 | [templates](templates/README.md) | Template：项目及文件生成模板 | Embedded Project Draft |
 | [tools](tools/README.md) | Tool：跨项目生成器、安装器和校验工具 | Scaffold |
 | [adapters](adapters/README.md) | 不同 Agent 的薄适配入口 | Scaffold |
 | [handbook](handbook/README.md) | 沉淀经验证的工程方法与实践 | Scaffold |
-| [examples](examples/README.md) | 可复现的通用示例 | Scaffold |
+| [examples](examples/README.md) | 可复现的通用示例 | 工作流协议桌面推演 |
 | [tests](tests/README.md) | 通用工具和结构测试 | 基础结构测试已实现 |
 | [scripts](scripts/validate_repository.py) | 仓库维护与验证脚本 | 基础验证已实现 |
 
 ## 当前模块与版本边界
+
+[Workflow Governance](standards/workflow/README.md) 定义模块阶段、任务契约、角色、修复预算与交接状态，附轻量模板和八个场景。
 
 [git-governance](git-governance/SKILL.md) 是 Stable · 3.0.0 的已发布模块。
 [完整 Git 规范](git-governance/references/GIT_GOVERNANCE.md) 是其唯一规则源，
