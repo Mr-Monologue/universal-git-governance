@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = {'git-governance': ('git-governance', 'stable'),
             'embedded-c-module': ('skills/embedded-c-module', 'preview'),
             'embedded-project-init': ('skills/embedded-project-init', 'preview'),
-            'engineering-workflow': ('skills/engineering-workflow', 'preview')}
+            'engineering-workflow': ('skills/engineering-workflow', 'preview'),
+            'agent-code-review': ('skills/agent-code-review', 'preview')}
 EXCLUDED = {'.git', '.venv', '__pycache__', '.pytest_cache', '.DS_Store', 'Thumbs.db'}
 RESERVED = {'con', 'prn', 'aux', 'nul', *(f'com{i}' for i in range(1, 10)),
             *(f'lpt{i}' for i in range(1, 10))}
@@ -138,6 +139,7 @@ def package(name, root=ROOT, require_installable=True):
         from .validate_embedded_c_skill import REQUIRED as C_REQUIRED
         from .validate_embedded_project_skill import REQUIRED as PROJECT_REQUIRED
         from .sync_workflow_skill import copies as workflow_copies
+        from .sync_review_skill import COPIES as REVIEW_COPIES
     else:
         from validate import frontmatter
         from validate_embedded_c import check_document
@@ -146,6 +148,7 @@ def package(name, root=ROOT, require_installable=True):
         from validate_embedded_c_skill import REQUIRED as C_REQUIRED
         from validate_embedded_project_skill import REQUIRED as PROJECT_REQUIRED
         from sync_workflow_skill import copies as workflow_copies
+        from sync_review_skill import COPIES as REVIEW_COPIES
     entries = catalog(root)
     require(name in entries, 'Unknown Skill')
     entry = entries[name]
@@ -164,6 +167,9 @@ def package(name, root=ROOT, require_installable=True):
         required.update(('README.md', 'assets/project-agents.md', 'scripts/validate_state.py', 'scripts/preflight.py'))
         for key, expected in workflow_copies(root):
             require(files.get(key) == expected, f'Workflow source/copy drift: {key}')
+    elif name == 'agent-code-review':
+        required.add('README.md')
+        copies = REVIEW_COPIES
     else:
         required.update(('references/GIT_GOVERNANCE.md', 'adapters/cursor/git-branch-policy.mdc'))
     require(required <= files.keys(), f'Missing resources: {sorted(required - files.keys())}')

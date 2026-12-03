@@ -58,6 +58,7 @@ v3.1.0-rc.2 的质量工具、升级步骤及维护队列见 [候选发行说明
 ## 安装 Skill
 
 [Engineering Workflow](skills/engineering-workflow/README.md) 0.1.0 Draft / Preview 提供角色预检、状态与修复预算检查，支持本地候选包独立使用。
+[Agent Code Review](skills/agent-code-review/README.md) 0.1.0 Draft / Preview 支持只读代码审查、定向复审和变更解释；可重放[八个审查场景](examples/review/README.md)。
 本地 Catalog 中各 Skill 的可重现打包与受控安装见 [分发与兼容性手册](handbook/agent-skills-distribution.md)
 及 [Skill Catalog](catalog/skills.json)。`python scripts/skill_dist.py list` 可查看状态；
 安装、升级、移除默认仅预览，必须指定目标并显式 `--apply` 才会修改。下述 v3.0.0 旧安装入口保持兼容。
@@ -159,6 +160,7 @@ python scripts/sync_embedded_project_skill.py --check
 python scripts/validate_embedded_project_skill.py
 python scripts/validate_skill_distribution.py
 python scripts/sync_workflow_skill.py --check
+python scripts/sync_review_skill.py --check
 python -m unittest discover -s tests -v
 git diff --check
 ```

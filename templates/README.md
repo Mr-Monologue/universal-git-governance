@@ -1,5 +1,7 @@
 # templates
 
+代码审查可选用[项目 REVIEW.md](review/REVIEW.md)和[审查报告](review/review-report.md)。
+
 可复用的工程项目与文件生成模板；不得收纳业务项目源码。
 
 当前状态：Embedded Project Draft / Preview 0.1.0。

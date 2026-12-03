@@ -4,6 +4,7 @@
     {"name": "git-governance", "source_dir": "git-governance", "channel": "stable", "description": "Git 分支、提交、集成和发布治理", "installable": true},
     {"name": "embedded-c-module", "source_dir": "skills/embedded-c-module", "channel": "preview", "description": "嵌入式 C 模块工作流、C/H 骨架及 Doxygen 与 clang-format 只读检查", "installable": true},
     {"name": "embedded-project-init", "source_dir": "skills/embedded-project-init", "channel": "preview", "description": "Draft 三种 Profile 的安全工程目录初始化", "installable": true},
-    {"name": "engineering-workflow", "source_dir": "skills/engineering-workflow", "channel": "preview", "description": "工程任务契约、角色就绪、状态及修复预算检查", "installable": true}
+    {"name": "engineering-workflow", "source_dir": "skills/engineering-workflow", "channel": "preview", "description": "工程任务契约、角色就绪、状态及修复预算检查", "installable": true},
+    {"name": "agent-code-review", "source_dir": "skills/agent-code-review", "channel": "preview", "description": "只读代码变更审查、增量复审与行为解释", "installable": true}
   ]
 }
