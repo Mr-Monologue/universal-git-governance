@@ -208,6 +208,40 @@ def fixture_fetch(directory, repository, tag):
     return fetch
 
 
+def lifecycle_report(args, catalog, manifests):
+    if __package__:
+        from . import skill_freeze as freeze, skill_lifecycle as lifecycle
+        from . import project_skill_lock as locks
+    else:
+        import skill_freeze as freeze
+        import skill_lifecycle as lifecycle
+        import project_skill_lock as locks
+
+    action = args.project_action
+    if action == 'operation-status' or (action == 'recover' and not args.apply):
+        return lifecycle.recovery_status(args.project, catalog, manifests)
+    if action == 'recover':
+        return lifecycle.recover(args.project, catalog, manifests, approved_plan=args.approved_plan)
+    if action == 'freeze':
+        local = locks.inspect_project(args.project, catalog, manifests)
+        require(local['lock'], 'FREEZE: project lock required')
+        if args.task_contract is None:
+            return freeze.inspect_freezes(args.project, local['lock'])
+        require(local['status'] == 'OK' and all(
+            local['skills'][name]['status'] == 'MATCHED' for name in local['lock']['skills']),
+            'FREEZE: verify locked installations and receipts before registration')
+        return freeze.register_freeze(args.project, local['lock'], args.task_contract,
+                                      args.task_state, apply=args.apply)
+
+    request = (args.project, catalog, manifests, action, args.tag, args.skill)
+    exception = support.read_json(args.freeze_exception) if args.freeze_exception else None
+    options = {'rule_approval': args.approve_rule_impact, 'exception': exception}
+    if args.apply:
+        return lifecycle.execute(*request, approved_plan=args.approved_plan,
+                                 authorization=args.authorization, **options)
+    return lifecycle.preview(*request, **options)
+
+
 def project_report(args, catalog):
     if __package__:
         from . import project_skill_lock as locks, skill_update_discovery as discovery
@@ -216,6 +250,9 @@ def project_report(args, catalog):
         import skill_update_discovery as discovery
 
     manifests = discovery.load_manifests(catalog)
+    if args.project_action not in ('inventory', 'lock', 'updates'):
+        return {'schema_version': 1, 'action': args.project_action,
+                'lifecycle': lifecycle_report(args, catalog, manifests)}
     local = locks.inspect_project(args.project, catalog, manifests, args.user_skills)
     report = {'schema_version': 1, 'local': local, 'cloud': {'status': 'NOT_RUN'},
               'runtime_evidence': {'discovered': 'NOT_RUN', 'invoked': 'NOT_RUN'}}
@@ -235,7 +272,8 @@ def project_report(args, catalog):
             selected.append(name)
         report['lock_action'] = locks.prepare_lock(
             args.project, catalog, manifests, args.tag, selected, args.update_policy,
-            args.allow_release_channel, args.allow_skill_channel, args.rule, apply=args.apply)
+            args.allow_release_channel, args.allow_skill_channel, args.rule, apply=args.apply,
+            policy_spec=support.read_json(args.policy_file) if args.policy_file else None)
     return report
 
 
@@ -253,8 +291,16 @@ def main(argv=None):
     parser.add_argument('--project', type=Path)
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--fixture-dir', type=Path, help='SIMULATED offline transport; isolated tests only')
-    parser.add_argument('--project-action', choices=('inventory', 'lock', 'updates'),
-                        help='Check project state, preview/write an approved lock, or discover updates')
+    parser.add_argument('--project-action', choices=('inventory', 'lock', 'updates', 'freeze',
+                        'upgrade', 'rollback', 'operation-status', 'recover'))
+    parser.add_argument('--policy-file', type=Path, help='Explicit project update policy JSON')
+    parser.add_argument('--approved-plan', help='The approved preview SHA-256')
+    parser.add_argument('--authorization', help='Owner approval reference for the exact plan')
+    parser.add_argument('--task-contract', type=Path)
+    parser.add_argument('--task-state', type=Path)
+    parser.add_argument('--approve-rule-impact', action='store_true',
+                        help='Accept the listed impact while preserving project rule files')
+    parser.add_argument('--freeze-exception', type=Path, help='Owner-approved exception JSON for active tasks')
     parser.add_argument('--update-policy', choices=('fixed', 'notify'))
     parser.add_argument('--allow-release-channel', action='append', choices=('stable', 'preview'))
     parser.add_argument('--allow-skill-channel', action='append', choices=('stable', 'preview'))
@@ -262,14 +308,33 @@ def main(argv=None):
     parser.add_argument('--user-skills', type=Path, help='Explicit user Skill directory for a bounded comparison')
     args = parser.parse_args(argv)
     try:
-        lock_options = any((args.update_policy, args.allow_release_channel, args.allow_skill_channel, args.rule))
+        change = args.project_action in ('upgrade', 'rollback')
+        require(not args.policy_file or not any((args.update_policy, args.allow_release_channel,
+                args.allow_skill_channel)), 'POLICY: provide a policy file or individual policy options')
+        lock_options = any((args.update_policy, args.allow_release_channel, args.allow_skill_channel,
+                            args.rule, args.policy_file))
         require(not lock_options or args.project_action == 'lock', 'SELECTION: lock options require project-action lock')
-        require(not args.user_skills or args.project_action, 'SELECTION: user-skills requires a project action')
+        require(not args.user_skills or args.project_action in ('inventory', 'updates', 'lock'),
+                'SELECTION: user-skills requires a local inventory check')
+        require(not (args.freeze_exception or args.approve_rule_impact) or change,
+                'SELECTION: exception and rule approval require upgrade or rollback')
+        require(not args.authorization or (change and args.apply), 'AUTHORIZATION: unexpected approval reference')
+        require(not args.approved_plan or (args.apply and (change or args.project_action == 'recover')),
+                'AUTHORIZATION: unexpected plan approval')
+        require(not (args.task_contract or args.task_state) or
+                (args.project_action == 'freeze' and args.task_contract and args.task_state),
+                'FREEZE: provide both contract and state for registration')
         if args.project_action:
             require(args.project and args.catalog_file and not args.fixture_dir and not args.recommend
                     and not args.release_channel, 'PROJECT: specify project, pinned catalog-file and project options')
-            require(args.project_action == 'lock' or not any((args.apply, args.tag, args.skill)),
-                    'AUTHORIZATION: inventory and updates are read-only queries of the existing baseline')
+            require(change or args.project_action == 'lock' or not (args.tag or args.skill),
+                    'SELECTION: this action does not select releases or Skills')
+            if change:
+                require(args.tag and args.skill, 'SELECTION: exact release tag and Skills required')
+            if args.apply:
+                require(args.project_action == 'lock' or (args.project_action == 'freeze' and args.task_contract)
+                        or ((change or args.project_action == 'recover') and digest(args.approved_plan or '')),
+                        'AUTHORIZATION: action requires explicit registration or an approved plan SHA-256')
         require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', args.repository), 'SOURCE: invalid repository')
         if args.catalog_ref:
             require(re.fullmatch('[0-9a-f]{40}', args.catalog_ref), 'SOURCE: immutable catalog SHA required')
@@ -293,7 +358,8 @@ def main(argv=None):
             report['transport'] = 'SIMULATED' if args.fixture_dir else 'HTTPS_OR_PINNED_CATALOG'
         report['catalog_sha256'] = support.sha(payload)
         print(json.dumps(report, ensure_ascii=False, indent=2))
-        return 0
+        outcome = report.get('lifecycle', {}).get('status')
+        return 1 if args.apply and outcome in ('FAILED', 'RECOVERY_REQUIRED', 'BLOCKED') else 0
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, RuntimeError, HTTPException) as error:
         print(json.dumps({'status': 'FAIL', 'error': str(error),
                           'recovery': 'Review target receipts/pending transactions; no automatic cleanup of unknown files'},
