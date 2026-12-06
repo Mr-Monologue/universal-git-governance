@@ -12,7 +12,8 @@ else:
     import skill_dist as dist
     import skill_dist_support as support
 
-MODULES = ('cloud_bootstrap.py', 'skill_dist.py', 'skill_dist_support.py', 'markdown_checks.py')
+MODULES = ('cloud_bootstrap.py', 'skill_dist.py', 'skill_dist_support.py', 'markdown_checks.py',
+           'project_skill_lock.py', 'skill_update_discovery.py')
 
 
 def payload(root=support.ROOT):
@@ -20,6 +21,12 @@ def payload(root=support.ROOT):
              'scripts/__init__.py': b'', 'LICENSE': (root / 'LICENSE').read_bytes(),
              'catalog/bootstrap-v1.json': (root / 'catalog/bootstrap-v1.json').read_bytes()}
     files.update({'scripts/' + name: (root / 'scripts' / name).read_bytes() for name in MODULES})
+    catalog = support.read_json(root / 'catalog/bootstrap-v1.json')
+    for tag, pin in catalog['releases'].items():
+        support.relative(tag)
+        raw = (root / 'tests/fixtures/bootstrap' / tag / 'packages.json').read_bytes()
+        support.require(support.sha(raw) == pin['manifest_sha256'], f'Frozen manifest mismatch: {tag}')
+        files[f'scripts/release_manifests/{tag}/packages.json'] = raw
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, 'w', compression=zipfile.ZIP_STORED) as archive:
         for key, value in sorted(files.items()):
