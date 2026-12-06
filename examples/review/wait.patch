@@ -1,0 +1,15 @@
+diff --git a/sample.c b/sample.c
+index c41a48d..a4bea2e 100644
+--- a/sample.c
++++ b/sample.c
+@@ -3,5 +3,9 @@ int port_try_write(unsigned channel, unsigned percent);
+ int submit(unsigned channel, unsigned permille)
+ {
+     unsigned limited = permille > 1000u ? 1000u : permille;
+-    return port_try_write(channel, limited / 10u);
++    int result;
++    do {
++        result = port_try_write(channel, limited / 10u);
++    } while (result == -2);
++    return result;
+ }

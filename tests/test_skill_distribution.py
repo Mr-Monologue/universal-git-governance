@@ -30,7 +30,8 @@ class DistributionTests(unittest.TestCase):
         self.repo = self.base / 'source'
         self.repo.mkdir()
         for name in ('catalog', 'git-governance', 'skills/embedded-c-module',
-                     'skills/embedded-project-init', 'standards', 'templates'):
+                     'skills/embedded-project-init', 'skills/engineering-workflow', 'skills/agent-code-review',
+                     'standards', 'templates'):
             shutil.copytree(support.ROOT / name, self.repo / name,
                             ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         shutil.copyfile(support.ROOT / 'LICENSE', self.repo / 'LICENSE')

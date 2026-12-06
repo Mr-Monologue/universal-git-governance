@@ -1,0 +1,63 @@
+{
+  "task_id": "W03-CASE-B",
+  "contract_version": 1,
+  "stage": "S1",
+  "module": "R01 submit",
+  "goal": "One write with original channel and clamped integer percent",
+  "in_scope": [
+    "submit",
+    "port_try_write",
+    "host probe"
+  ],
+  "out_of_scope": [
+    "batch interface"
+  ],
+  "constraints": [
+    "one attempt, preserve busy return"
+  ],
+  "acceptance": [
+    {
+      "id": "A1",
+      "condition": "forward caller channel",
+      "verification": "probe receives 5, 3, 0",
+      "evidence_location": "r1.txt"
+    },
+    {
+      "id": "A2",
+      "condition": "clamp and scale percent",
+      "verification": "probe receives 100, 25, 0",
+      "evidence_location": "r1.txt"
+    },
+    {
+      "id": "A3",
+      "condition": "single write and original busy return",
+      "verification": "1 call and -2 each",
+      "evidence_location": "r1.txt"
+    }
+  ],
+  "roles": {
+    "owner": "W03 Engineer",
+    "orchestrator": "W03 main Codex session",
+    "implementer": "case_operator",
+    "reviewer": "Independent W03 Reviewer (initial REVIEW and R1 RE_REVIEW)"
+  },
+  "budget": {
+    "full_reviews": 1,
+    "task_repair_rounds": 2,
+    "per_cluster_rounds": 2
+  },
+  "completion": "All required evidence passes and blockers are closed",
+  "stop": "缺必要证据则阻断，修复不收敛则进入复审",
+  "authorization": {
+    "reference": "W03 isolated case B",
+    "allowed": [
+      "host replay",
+      "B-01 targeted R1",
+      "independent incremental review"
+    ],
+    "prohibited": [
+      "未授权的 Git 写操作"
+    ]
+  },
+  "amendments": []
+}

@@ -1,0 +1,80 @@
+{
+  "task_id": "W03-ADC",
+  "contract_version": 1,
+  "stage": "S1",
+  "state": "REVIEWING",
+  "git_baseline": "36d1097734b127662ad9c80ee20fc340d8594766",
+  "candidate": "4379d581773c452f0392353782ae5621b7e5ed9f",
+  "review_scope": [
+    "adc_offset.c/.h and test_adc_offset.c"
+  ],
+  "issues": [],
+  "rounds": [],
+  "full_reviews_used": 0,
+  "remaining": {
+    "full_reviews": 1,
+    "task_repair_rounds": 2
+  },
+  "cluster_rounds_used": {},
+  "verification": [
+    {
+      "acceptance_id": "A1",
+      "result": "PASS",
+      "evidence": "implementation.log: host test"
+    },
+    {
+      "acceptance_id": "A2",
+      "result": "PASS",
+      "evidence": "implementation.log: docs, format and SHA-256"
+    },
+    {
+      "acceptance_id": "A3",
+      "result": "NOT RUN",
+      "evidence": null
+    }
+  ],
+  "checkpoint": {
+    "sequence": 4,
+    "last_action": "both installed quality checks passed, source hashes unchanged",
+    "next_action": "independent review",
+    "resume_state": null
+  },
+  "events": [
+    {
+      "sequence": 1,
+      "actor": "Orchestrator",
+      "contract_version": 1,
+      "reason": "S1 实验契约批准，五包完整性核对完成",
+      "evidence": "contract.json + packages.json",
+      "from": "PLANNED",
+      "to": "IMPLEMENTING"
+    },
+    {
+      "sequence": 2,
+      "from": "IMPLEMENTING",
+      "to": "FUNCTION_VALIDATION",
+      "actor": "Orchestrator",
+      "contract_version": 1,
+      "reason": "candidate ready for host validation",
+      "evidence": "adc.patch"
+    },
+    {
+      "sequence": 3,
+      "from": "FUNCTION_VALIDATION",
+      "to": "QUALITY_CHECK",
+      "actor": "Orchestrator",
+      "contract_version": 1,
+      "reason": "GCC build and 9 host samples passed",
+      "evidence": "implementation.log: host test"
+    },
+    {
+      "sequence": 4,
+      "from": "QUALITY_CHECK",
+      "to": "REVIEWING",
+      "actor": "Orchestrator",
+      "contract_version": 1,
+      "reason": "both installed quality checks passed, source hashes unchanged",
+      "evidence": "implementation.log: docs, format and SHA-256"
+    }
+  ]
+}

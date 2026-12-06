@@ -1,0 +1,14 @@
+diff --git a/sample.c b/sample.c
+index 552133f..c41a48d 100644
+--- a/sample.c
++++ b/sample.c
+@@ -2,7 +2,6 @@
+ int port_try_write(unsigned channel, unsigned percent);
+ int submit(unsigned channel, unsigned permille)
+ {
+-    (void)channel;
+-    (void)permille;
+-    return -1;
++    unsigned limited = permille > 1000u ? 1000u : permille;
++    return port_try_write(channel, limited / 10u);
+ }

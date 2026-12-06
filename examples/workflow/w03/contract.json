@@ -1,0 +1,62 @@
+{
+  "task_id": "W03-ADC",
+  "contract_version": 1,
+  "stage": "S1",
+  "module": "adc_offset",
+  "goal": "把单次 ADC 采样扣除零偏后换算为整数毫伏（宿主实验）",
+  "in_scope": [
+    "05_Firmware/Core/adc_offset.c 和 .h",
+    "08_Verification/test_adc_offset.c"
+  ],
+  "out_of_scope": [
+    "滤波、HAL、ISR、DMA、多实例抽象、板级行为"
+  ],
+  "constraints": [
+    "sample 和 zero 是 uint16_t 计数值，全部取值有效",
+    "项目 .clang-format、embedded-c-module 文档要求",
+    "输出 uint16_t 毫伏，计算中间量不溢出，无全局状态"
+  ],
+  "acceptance": [
+    {
+      "id": "A1",
+      "condition": "adc_offset_mv(sample, zero)：d=clamp(sample-zero,0,4095)，返回 floor((3300*d+2047)/4095)。",
+      "verification": "覆盖低于零偏、相等、舍入、满量程和极端 uint16_t 输入，GCC C11 严格告警编译并实际运行。",
+      "evidence_location": "W03 集成记录中的 A1 实测与候选 Diff"
+    },
+    {
+      "id": "A2",
+      "condition": "本轮 C/H 与宿主测试通过文档及格式检查。",
+      "verification": "在安装包 check_quality.py 使用真实 Doxygen 和 clang-format 对三个文件检查，核对只读性。",
+      "evidence_location": "W03 集成记录中的 A2 实测与候选 Diff"
+    },
+    {
+      "id": "A3",
+      "condition": "独立 Reviewer 核对契约、实际 Diff、实现、测试和实测依据。",
+      "verification": "保存独立审查结论，阻断清零再结束。",
+      "evidence_location": "W03 集成记录中的 A3 实测与候选 Diff"
+    }
+  ],
+  "roles": {
+    "orchestrator": "主 Codex 会话",
+    "implementer": "独立 Implementer",
+    "reviewer": "独立 Reviewer",
+    "owner": "发起 W03 的 Engineer / Owner"
+  },
+  "budget": {
+    "full_reviews": 1,
+    "task_repair_rounds": 2,
+    "per_cluster_rounds": 2
+  },
+  "completion": "A1–A3 均有证据且无开放阻断，交回 Owner。",
+  "stop": "一次完整审查，最多两轮定向修复；不能收敛时转架构复审，达标即停。",
+  "authorization": {
+    "reference": "W03 §4–7, §14",
+    "allowed": [
+      "隔离工程中的契约范围实现、宿主验证、只读审查"
+    ],
+    "prohibited": [
+      "业务项目写入、硬件操作、远端 Git 操作"
+    ]
+  },
+  "amendments": []
+}

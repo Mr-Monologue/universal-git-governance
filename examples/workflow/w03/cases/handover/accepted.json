@@ -1,0 +1,126 @@
+{
+  "task_id": "W03-CASE-B",
+  "contract_version": 1,
+  "stage": "S1",
+  "state": "ACCEPTED",
+  "git_baseline": "c41a48dabefb804f007b203fe6da6fbadbe7c094",
+  "candidate": "c41a48dabefb804f007b203fe6da6fbadbe7c094",
+  "review_scope": [
+    "submit, direct port call, three probe inputs"
+  ],
+  "issues": [
+    {
+      "id": "B-01",
+      "classification": "BLOCKING",
+      "status": "CLOSED",
+      "requirement": "A1",
+      "evidence": "Reviewer reproduced 5 and 3 reaching 0 in sample.c:6",
+      "reason": "wrong output port",
+      "cluster": "channel-forwarding",
+      "hypothesis": "submit passes a group identifier in place of the channel",
+      "round_ids": [
+        "R1"
+      ],
+      "reopen_if": "new evidence of a changed destination channel"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "R1",
+      "clusters": [
+        "channel-forwarding"
+      ],
+      "change": "sample.c:6 pass channel instead of channel / 8u",
+      "verification": "r1.txt",
+      "incremental_review": "Original Reviewer verified the one-line R1 diff and channels 5/3/0, percentages and busy results; B-01 CLOSED.",
+      "outcome": "PASS"
+    }
+  ],
+  "full_reviews_used": 1,
+  "remaining": {
+    "full_reviews": 0,
+    "task_repair_rounds": 1
+  },
+  "cluster_rounds_used": {
+    "channel-forwarding": 1
+  },
+  "verification": [
+    {
+      "acceptance_id": "A1",
+      "result": "PASS",
+      "evidence": "r1.txt"
+    },
+    {
+      "acceptance_id": "A2",
+      "result": "PASS",
+      "evidence": "r1.txt"
+    },
+    {
+      "acceptance_id": "A3",
+      "result": "PASS",
+      "evidence": "r1.txt"
+    }
+  ],
+  "checkpoint": {
+    "sequence": 6,
+    "last_action": "Resuming Codex verified candidate blob, R1 diff, closed B-01, original review and current host probe for A1-A3.",
+    "next_action": "Stop under contract v1.",
+    "resume_state": null
+  },
+  "events": [
+    {
+      "sequence": 1,
+      "from": "QUALITY_CHECK",
+      "to": "REVIEWING",
+      "actor": "W03 Orchestrator",
+      "contract_version": 1,
+      "reason": "B submitted for independent REVIEW",
+      "evidence": "candidate.diff and wrong.txt"
+    },
+    {
+      "sequence": 2,
+      "from": "REVIEWING",
+      "to": "REPAIRING",
+      "actor": "W03 Orchestrator",
+      "contract_version": 1,
+      "reason": "Orchestrator authorized R1 for B-01, channel-forwarding only",
+      "evidence": "B-01 initial review"
+    },
+    {
+      "sequence": 3,
+      "from": "REPAIRING",
+      "to": "FUNCTION_VALIDATION",
+      "actor": "case_operator",
+      "contract_version": 1,
+      "reason": "one-line change landed",
+      "evidence": "r1.diff"
+    },
+    {
+      "sequence": 4,
+      "from": "FUNCTION_VALIDATION",
+      "to": "QUALITY_CHECK",
+      "actor": "case_operator",
+      "contract_version": 1,
+      "reason": "three host probe rows match",
+      "evidence": "r1.txt"
+    },
+    {
+      "sequence": 5,
+      "from": "QUALITY_CHECK",
+      "to": "REVIEWING",
+      "actor": "case_operator",
+      "contract_version": 1,
+      "reason": "strict GCC build and host probe completed",
+      "evidence": "r1.diff and r1.txt"
+    },
+    {
+      "sequence": 6,
+      "from": "REVIEWING",
+      "to": "ACCEPTED",
+      "actor": "Codex resume_handoff on delegated Orchestrator closure",
+      "contract_version": 1,
+      "reason": "A1-A3 passed on confirmed candidate, B-01 closed in original reviewer's R1 incremental review, no open blocker or pending decision.",
+      "evidence": "../B/r1.diff, ../B/r1.txt, handover/current.json, validation.json"
+    }
+  ]
+}

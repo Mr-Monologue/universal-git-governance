@@ -1,0 +1,10 @@
+diff --git a/sample.c b/sample.c
+index c41a48d..2922d68 100644
+--- a/sample.c
++++ b/sample.c
+@@ -1,4 +1,4 @@
+-/* Submit one sample without waiting. Input is in permille. */
++/* Submit one sample without waiting. 1000 permille equals 100 percent. */
+ int port_try_write(unsigned channel, unsigned percent);
+ int submit(unsigned channel, unsigned permille)
+ {
