@@ -105,6 +105,12 @@ def delete_exact(path, expected):
 
 
 def manage(action, name, target, apply=False, root=ROOT):
+    bundle = package(name, root) if action != 'remove' else None
+    return manage_bundle(action, name, target, bundle, apply, root)
+
+
+def manage_bundle(action, name, target, bundle, apply=False, root=ROOT):
+    """Shared transaction engine; caller supplies a validated immutable snapshot."""
     require(action in ('install', 'upgrade', 'remove'), 'Unknown management action')
     target, skill, receipt = target_paths(target, name, root)
     old = old_tree = None
@@ -112,7 +118,6 @@ def manage(action, name, target, apply=False, root=ROOT):
         old, old_tree = verify_at(skill, receipt, name)
     elif action != 'install':
         raise ValueError('No managed installation to ' + action)
-    bundle = package(name, root) if action != 'remove' else None
     new = record(bundle) if bundle else None
     if action == 'install' and old:
         require(old == new, 'Already installed with different content; use upgrade')

@@ -1,0 +1,47 @@
+{
+  "repository_version": "v3.1.0-rc.3",
+  "release_tag": "v3.1.0-rc.3",
+  "release_commit": "6cc394d566307c297c15888af9685b7bb094b4f4",
+  "skills": [
+    {
+      "name": "git-governance",
+      "version": "3.0.0",
+      "status": "stable",
+      "filename": "git-governance-3.0.0-stable.zip",
+      "sha256": "022d6012cd8ad4a7077d4d4f6b4ced46c1055f8359c2a6d5fba624fd49ad53ca",
+      "size_bytes": 24600
+    },
+    {
+      "name": "embedded-c-module",
+      "version": "0.1.1",
+      "status": "preview",
+      "filename": "embedded-c-module-0.1.1-preview.zip",
+      "sha256": "db9b030a57dc755dc7e34b07e2f1d73f00aeb2586e1a11002203844f669026ad",
+      "size_bytes": 99327
+    },
+    {
+      "name": "embedded-project-init",
+      "version": "0.1.0",
+      "status": "preview",
+      "filename": "embedded-project-init-0.1.0-preview.zip",
+      "sha256": "642d598c8302e4790560f53029d0d5a91b16c383882a5cd201b0a224d2ee37b0",
+      "size_bytes": 25198
+    },
+    {
+      "name": "engineering-workflow",
+      "version": "0.1.0",
+      "status": "preview",
+      "filename": "engineering-workflow-0.1.0-preview.zip",
+      "sha256": "d90e6b8b65d93cec2e7b6e24f1ed20ede2c965457614d3e2141653c0a73c61fa",
+      "size_bytes": 75330
+    },
+    {
+      "name": "agent-code-review",
+      "version": "0.1.0",
+      "status": "preview",
+      "filename": "agent-code-review-0.1.0-preview.zip",
+      "sha256": "1042aac94d540b03b2081549c598258e6238097805951689cdcaa24d62a0f99b",
+      "size_bytes": 16434
+    }
+  ]
+}
