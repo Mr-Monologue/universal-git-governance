@@ -50,6 +50,8 @@ v3.1.0-rc.2 的质量工具、升级步骤及维护队列见 [候选发行说明
 
 ## 云端自然语言安装
 
+五包 Preview 的项目根部署、AGENTS.md 与 Cursor Rules 启用步骤见 [RC.3 项目部署入口](templates/workflow/project-deployment.md)。
+
 可让 Agent 根据任务选择所需 Skill，从固定 GitHub Release 下载并校验后安装到项目 `.agents/skills/`。
 见 [Cloud-First 使用规范与可复制示例](handbook/cloud-first-agent-onboarding.md)，无需用户手动运行安装命令。
 [Cursor 3.24.18 Windows x64 验收](handbook/cursor-native-acceptance.md) 记录用户报告的新会话发现及只读调用，

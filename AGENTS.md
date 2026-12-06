@@ -1,5 +1,7 @@
 # Agent 工程入口
 
+Engineering System 自身按 [Engineering Workflow](skills/engineering-workflow/SKILL.md) 管理任务。Orchestrator 在开工、恢复、切换任务时按[契约](standards/workflow/TASK_CONTRACT.md)核实任务 ID、实际分支、基线、目标及角色。Implementer 仅在准入通过和授权范围内执行，Reviewer 核实候选与测试版本，Owner 分别授权版本交付。里程碑记录 Feature、develop、release 各自的实交状态。
+
 先检查仓库已有规范、工作区状态与用户当次授权。
 Git 操作先阅读并遵守 [Skill](git-governance/SKILL.md) 和
 [完整参考规范](git-governance/references/GIT_GOVERNANCE.md)，不在此重复规则。

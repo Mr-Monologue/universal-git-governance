@@ -8,6 +8,8 @@ metadata:
 
 # 工程工作流
 
+开工、恢复及切换任务前先执行[任务分支准入](references/TASK_CONTRACT.md)，记录实际分支、任务基线和集成目标；验收时核实该目标上的交付证据。
+
 先确定当前模块、阶段 S0–S4、本人角色和用户授权。根据[阶段标准](references/ENGINEERING_WORKFLOW_STANDARD.md)写下当前必须跑通的功能及必要保护。以下动作用自然语言触发，执行者按需运行本包中的脚本。
 
 1. **START**　按[任务契约](references/TASK_CONTRACT.md)让目标、范围内外、正式约束、验收 ID、验证方法、权限、修复预算和停止点可见。短任务填写[单页契约](assets/task-contract.md)。跨模块或跨会话时复制[契约](assets/task-contract.json)和[状态](assets/task-state.json)，用实际姓名、基线及授权替换示例值。执行[角色就绪检查](references/ROLE_SKILL_DEPLOYMENT.md)，确认当前工作树和会话能取得所需能力，先处理影响本次动作的缺口。

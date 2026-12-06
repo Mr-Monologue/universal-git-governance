@@ -10,6 +10,10 @@
 
 ### Git 交付约定
 
+**任务分支准入。** START、RESUME 和任务切换时先做只读检查。契约写明任务 ID、唯一任务分支、经批准的集成分支和派生基线 SHA。用 `git rev-parse --show-toplevel`、`git branch --show-current`、`git status --short --branch --untracked-files=all` 核对实际位置和未交付文件。按记录的基线运行 `git log --oneline BASE..HEAD` 与 `git diff --name-status BASE HEAD`，核对每项均属本任务。新任务通常从选定的 develop 提交开始。若当前为上一任务的 Feature、已承载其他里程碑，或上次任务仍待集成，停止在该分支追加开发。报告原任务交付状态，提出从集成基线另开短期分支的方案；由 Owner 授权建分支或记录有边界的例外。恢复同一任务时允许沿用原分支。
+
+**集成交付。** 契约分别写明本次停止在本地提交、指定 Feature 交付、集成到 develop 或晋升固定 release 的哪一步。里程碑及关闭时核对已验收候选、约定目标 ref 与集成证据。有远端要求时先查实际远端 ref。普通合并用 `git merge-base --is-ancestor CANDIDATE TARGET` 核实；Squash 合并需定位具体集成提交，以其父提交、实际差异和任务范围核对内容，并验证该集成提交已在目标上。仅完成 Feature Push 时如实保留“集成交付待办”。目标、内容或授权缺失时，记录责任人及下一动作，等待对应授权。既有状态验证器可核对 Feature 交付记录；目标集成由 Orchestrator 以上述 Git 证据另行核实。
+
 开工时区分无版本交付的实验、仅本地提交、指定远端 Feature 交付。短契约可用一行写清分支、远端、任务路径、交付节点、执行/验证角色、逐项授权及证据。Owner 可一次授予本任务的 stage、commit、push 中的指定动作；有效范围内直接派工。缺少 Push 授权时保留本地提交，等待 Owner 决定。Merge、main 晋升、Tag、Release 和历史改写仍各自单独授权。
 
 结构化契约使用可选的 `git_delivery`。旧契约缺少此字段或值为 null 时沿用原有退出条件。有版本要求时按下例填写，`paths` 列出本次应交付的仓库相对文件（含新增、删除和重命名前后路径）。在原有 authorization.allowed / prohibited 中用精确动作名 stage、commit、push 登记 Owner 的授权和禁令，reference 定位原始授权。禁令优先。执行者负责将人类授权与项目限制准确映射到动作名，有歧义先暂停。缺少 Push 授权的远端交付要求也可记录。
