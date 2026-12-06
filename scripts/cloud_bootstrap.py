@@ -92,6 +92,30 @@ def recommend(catalog, profile):
             for name in catalog['recommendations'][profile]]
 
 
+def validate_manifest(catalog, tag, raw):
+    """Validate pinned release bytes for both offline locks and GitHub resolution."""
+    pin = catalog['releases'][tag]
+    require(support.sha(raw) == pin['manifest_sha256'], 'HASH: manifest mismatch')
+    require(bool(re.fullmatch(r'[0-9a-f]{40}', pin['commit'])), 'SCHEMA: invalid release commit')
+    require(pin['channel'] in ('preview', 'stable') and
+            bool('-rc.' in tag) == (pin['channel'] == 'preview'), 'CHANNEL: tag/channel mismatch')
+    manifest = decode(raw)
+    require(manifest['release_tag'] == tag and manifest['repository_version'] == tag
+            and manifest['release_commit'] == pin['commit'], 'VERSION: manifest release mismatch')
+    entries = {}
+    for item in manifest['skills']:
+        name = item['name']
+        require(name in catalog['skills'] and name not in entries, 'SCHEMA: unknown/duplicate package')
+        require(re.fullmatch(r'\d+\.\d+\.\d+', item['version']), 'VERSION: invalid Skill version')
+        require(item['status'] == catalog['skills'][name]['channel'], 'CHANNEL: package mismatch')
+        require(item['filename'] == f'{name}-{item["version"]}-{item["status"]}.zip', 'ASSET: filename mismatch')
+        require(digest(item['sha256']) and type(item['size_bytes']) is int
+                and 0 < item['size_bytes'] <= LIMIT, 'SCHEMA: invalid package hash/size')
+        entries[name] = item
+    require(set(entries) == set(pin['inventories']), 'ASSET: incomplete package manifest')
+    return manifest
+
+
 def resolve(catalog, tag, selections, release_channel, fetch=download):
     require(re.fullmatch(r'v\d+\.\d+\.\d+(?:-rc\.\d+)?', tag or ''), 'VERSION: explicit release tag required')
     require(tag in catalog['releases'], 'VERSION: unapproved release tag')
@@ -114,24 +138,14 @@ def resolve(catalog, tag, selections, release_channel, fetch=download):
         assets[name] = asset
     require('packages.json' in assets, 'ASSET: packages.json missing')
     raw = fetch(base + 'packages.json')
-    require(len(raw) == assets['packages.json']['size'] and support.sha(raw) == pin['manifest_sha256'],
-            'HASH: manifest mismatch')
-    manifest = decode(raw)
-    require(manifest['release_tag'] == tag and manifest['repository_version'] == tag
-            and manifest['release_commit'] == pin['commit'], 'VERSION: manifest release mismatch')
-    entries = {}
-    for item in manifest['skills']:
-        name = item['name']
-        require(name in catalog['skills'] and name not in entries, 'SCHEMA: unknown/duplicate package')
-        require(re.fullmatch(r'\d+\.\d+\.\d+', item['version']), 'VERSION: invalid Skill version')
-        require(item['status'] == catalog['skills'][name]['channel'], 'CHANNEL: package mismatch')
-        require(item['filename'] == f'{name}-{item["version"]}-{item["status"]}.zip', 'ASSET: filename mismatch')
-        require(digest(item['sha256']) and type(item['size_bytes']) is int
-                and 0 < item['size_bytes'] <= LIMIT, 'SCHEMA: invalid package hash/size')
-        require(item['filename'] in assets and assets[item['filename']]['size'] == item['size_bytes'],
-                'ASSET: incomplete release')
-        entries[name] = item
-    require(set(entries) == set(pin['inventories']), 'ASSET: incomplete package manifest')
+    require(len(raw) == assets['packages.json']['size'], 'HASH: manifest size mismatch')
+    manifest = validate_manifest(catalog, tag, raw)
+    entries = {item['name']: item for item in manifest['skills']}
+    for item in entries.values():
+        asset = assets.get(item['filename'])
+        require(asset and asset['size'] == item['size_bytes'], 'ASSET: incomplete release')
+        if asset.get('digest') is not None:
+            require(asset['digest'] == 'sha256:' + item['sha256'], 'HASH: GitHub asset digest mismatch')
     require(selections and len({s.split('@')[0] for s in selections}) == len(selections),
             'SELECTION: empty/duplicate selection')
     chosen = []
@@ -194,6 +208,37 @@ def fixture_fetch(directory, repository, tag):
     return fetch
 
 
+def project_report(args, catalog):
+    if __package__:
+        from . import project_skill_lock as locks, skill_update_discovery as discovery
+    else:
+        import project_skill_lock as locks
+        import skill_update_discovery as discovery
+
+    manifests = discovery.load_manifests(catalog)
+    local = locks.inspect_project(args.project, catalog, manifests, args.user_skills)
+    report = {'schema_version': 1, 'local': local, 'cloud': {'status': 'NOT_RUN'},
+              'runtime_evidence': {'discovered': 'NOT_RUN', 'invoked': 'NOT_RUN'}}
+    if args.project_action == 'updates':
+        if local['lock'] is None:
+            report['cloud']['reason'] = 'Project has no approved baseline'
+        else:
+            report['cloud'] = discovery.discover_updates(catalog, manifests, local['lock'])
+    elif args.project_action == 'lock':
+        require(args.tag in manifests and args.skill, 'SELECTION: specify approved tag and Skill@exact-version')
+        selected = []
+        versions = {item['name']: item['version'] for item in manifests[args.tag]['skills']}
+        for selection in args.skill:
+            name, separator, version = selection.partition('@')
+            require(separator and versions.get(name) == version and name not in selected,
+                    f'SELECTION: invalid, unavailable or duplicate selection {selection} in {args.tag}')
+            selected.append(name)
+        report['lock_action'] = locks.prepare_lock(
+            args.project, catalog, manifests, args.tag, selected, args.update_policy,
+            args.allow_release_channel, args.allow_skill_channel, args.rule, apply=args.apply)
+    return report
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repository', required=True)
@@ -208,8 +253,23 @@ def main(argv=None):
     parser.add_argument('--project', type=Path)
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--fixture-dir', type=Path, help='SIMULATED offline transport; isolated tests only')
+    parser.add_argument('--project-action', choices=('inventory', 'lock', 'updates'),
+                        help='Check project state, preview/write an approved lock, or discover updates')
+    parser.add_argument('--update-policy', choices=('fixed', 'notify'))
+    parser.add_argument('--allow-release-channel', action='append', choices=('stable', 'preview'))
+    parser.add_argument('--allow-skill-channel', action='append', choices=('stable', 'preview'))
+    parser.add_argument('--rule', action='append', help='Project-relative rule entry to record in the lock')
+    parser.add_argument('--user-skills', type=Path, help='Explicit user Skill directory for a bounded comparison')
     args = parser.parse_args(argv)
     try:
+        lock_options = any((args.update_policy, args.allow_release_channel, args.allow_skill_channel, args.rule))
+        require(not lock_options or args.project_action == 'lock', 'SELECTION: lock options require project-action lock')
+        require(not args.user_skills or args.project_action, 'SELECTION: user-skills requires a project action')
+        if args.project_action:
+            require(args.project and args.catalog_file and not args.fixture_dir and not args.recommend
+                    and not args.release_channel, 'PROJECT: specify project, pinned catalog-file and project options')
+            require(args.project_action == 'lock' or not any((args.apply, args.tag, args.skill)),
+                    'AUTHORIZATION: inventory and updates are read-only queries of the existing baseline')
         require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', args.repository), 'SOURCE: invalid repository')
         if args.catalog_ref:
             require(re.fullmatch('[0-9a-f]{40}', args.catalog_ref), 'SOURCE: immutable catalog SHA required')
@@ -217,7 +277,9 @@ def main(argv=None):
         else:
             payload = support.safe_path(args.catalog_file).read_bytes()
         catalog = discover(payload, args.catalog_sha256, args.repository)
-        if args.recommend:
+        if args.project_action:
+            report = project_report(args, catalog)
+        elif args.recommend:
             require(not args.apply and not args.skill, 'AUTHORIZATION: recommendation is not installation')
             report = {'recommendations': recommend(catalog, args.recommend), 'installed': False}
         elif not args.skill:
@@ -227,7 +289,8 @@ def main(argv=None):
             require(args.tag and args.project and args.release_channel, 'VERSION: tag/channel/project required')
             fetch = fixture_fetch(args.fixture_dir, args.repository, args.tag) if args.fixture_dir else download
             report = install(catalog, args.tag, args.skill, args.release_channel, args.project, args.apply, fetch)
-        report['transport'] = 'SIMULATED' if args.fixture_dir else 'HTTPS_OR_PINNED_CATALOG'
+        if not args.project_action:
+            report['transport'] = 'SIMULATED' if args.fixture_dir else 'HTTPS_OR_PINNED_CATALOG'
         report['catalog_sha256'] = support.sha(payload)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
