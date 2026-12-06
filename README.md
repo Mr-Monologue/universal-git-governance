@@ -8,17 +8,19 @@
 
 | 目录 | 职责 | 状态 |
 | --- | --- | --- |
-| [standards](standards/README.md) | Standard：长期有效的编码、测试和文档规范 | Embedded C Draft v0.1.0 |
+| [standards](standards/README.md) | Standard：长期有效的工程规范 | Embedded C Draft v0.1.0、Workflow Governance |
 | [skills](skills/README.md) | Skill：可执行任务流程与技能索引 | Scaffold；已发布技能见下文 |
 | [templates](templates/README.md) | Template：项目及文件生成模板 | Embedded Project Draft |
 | [tools](tools/README.md) | Tool：跨项目生成器、安装器和校验工具 | Scaffold |
 | [adapters](adapters/README.md) | 不同 Agent 的薄适配入口 | Scaffold |
 | [handbook](handbook/README.md) | 沉淀经验证的工程方法与实践 | Scaffold |
-| [examples](examples/README.md) | 可复现的通用示例 | Scaffold |
+| [examples](examples/README.md) | 可复现的通用示例 | 工作流协议桌面推演 |
 | [tests](tests/README.md) | 通用工具和结构测试 | 基础结构测试已实现 |
 | [scripts](scripts/validate_repository.py) | 仓库维护与验证脚本 | 基础验证已实现 |
 
 ## 当前模块与版本边界
+
+[Workflow Governance](standards/workflow/README.md) 定义模块阶段、任务契约、角色、修复预算与交接状态，附轻量模板和八个场景。
 
 [git-governance](git-governance/SKILL.md) 是 Stable · 3.0.0 的已发布模块。
 [完整 Git 规范](git-governance/references/GIT_GOVERNANCE.md) 是其唯一规则源，
@@ -48,6 +50,8 @@ v3.1.0-rc.2 的质量工具、升级步骤及维护队列见 [候选发行说明
 
 ## 云端自然语言安装
 
+五包 Preview 的项目根部署、AGENTS.md 与 Cursor Rules 启用步骤见 [RC.3 项目部署入口](templates/workflow/project-deployment.md)。
+
 可让 Agent 根据任务选择所需 Skill，从固定 GitHub Release 下载并校验后安装到项目 `.agents/skills/`。
 见 [Cloud-First 使用规范与可复制示例](handbook/cloud-first-agent-onboarding.md)，无需用户手动运行安装命令。
 [Cursor 3.24.18 Windows x64 验收](handbook/cursor-native-acceptance.md) 记录用户报告的新会话发现及只读调用，
@@ -55,7 +59,9 @@ v3.1.0-rc.2 的质量工具、升级步骤及维护队列见 [候选发行说明
 
 ## 安装 Skill
 
-三个 Skill 的统一发现、可重现打包与受控安装见 [分发与兼容性手册](handbook/agent-skills-distribution.md)
+[Engineering Workflow](skills/engineering-workflow/README.md) 0.1.0 Draft / Preview 提供角色预检、状态与修复预算检查，支持本地候选包独立使用。
+[Agent Code Review](skills/agent-code-review/README.md) 0.1.0 Draft / Preview 支持只读代码审查、定向复审和变更解释；可重放[八个审查场景](examples/review/README.md)。
+本地 Catalog 中各 Skill 的可重现打包与受控安装见 [分发与兼容性手册](handbook/agent-skills-distribution.md)
 及 [Skill Catalog](catalog/skills.json)。`python scripts/skill_dist.py list` 可查看状态；
 安装、升级、移除默认仅预览，必须指定目标并显式 `--apply` 才会修改。下述 v3.0.0 旧安装入口保持兼容。
 
@@ -155,6 +161,8 @@ python scripts/validate_embedded_c_skill.py
 python scripts/sync_embedded_project_skill.py --check
 python scripts/validate_embedded_project_skill.py
 python scripts/validate_skill_distribution.py
+python scripts/sync_workflow_skill.py --check
+python scripts/sync_review_skill.py --check
 python -m unittest discover -s tests -v
 git diff --check
 ```

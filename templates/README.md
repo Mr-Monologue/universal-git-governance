@@ -1,5 +1,7 @@
 # templates
 
+代码审查可选用[项目 REVIEW.md](review/REVIEW.md)和[审查报告](review/review-report.md)。
+
 可复用的工程项目与文件生成模板；不得收纳业务项目源码。
 
 当前状态：Embedded Project Draft / Preview 0.1.0。
@@ -13,3 +15,5 @@
 支持 Dry Run、无覆盖冲突保护及幂等检查，不影响现有 Git Governance 或 C Module Skill。
 
 返回 [工程体系入口](../README.md)。
+
+工作流任务可从[轻量契约](workflow/task-contract.md)或[结构化契约](workflow/task-contract.json)起步；其余模板用于[交接状态](workflow/task-state.json)、[共享 Backlog](workflow/backlog.md)和[架构复审](workflow/architecture-reassessment.md)。

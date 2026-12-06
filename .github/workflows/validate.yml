@@ -45,12 +45,16 @@ jobs:
         run: python scripts/validate_embedded_project_skill.py
       - name: Validate Skill distribution foundation
         run: python scripts/validate_skill_distribution.py
+      - name: Check Engineering Workflow distribution copies
+        run: python scripts/sync_workflow_skill.py --check
+      - name: Check Agent Code Review distribution copies
+        run: python scripts/sync_review_skill.py --check
       - name: Validate isolated cross-Skill workflows
         run: python scripts/validate_skill_e2e.py --verbose
       - name: Package all catalog Skills locally
         run: |
           python scripts/skill_dist.py list
-          for skill in git-governance embedded-c-module embedded-project-init; do
+          for skill in git-governance embedded-c-module embedded-project-init engineering-workflow agent-code-review; do
             python scripts/skill_dist.py pack --skill "$skill" --output-dir "$RUNNER_TEMP/skill packages"
           done
       - name: Exercise standalone project Skill

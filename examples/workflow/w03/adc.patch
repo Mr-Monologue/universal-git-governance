@@ -1,0 +1,96 @@
+diff --git a/05_Firmware/Core/adc_offset.c b/05_Firmware/Core/adc_offset.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..1f2c0e05fb5244f56181f14c9e1b491e8b6411aa
+--- /dev/null
++++ b/05_Firmware/Core/adc_offset.c
+@@ -0,0 +1,19 @@
++/**
++ * @file adc_offset.c
++ * @brief ADC 零偏修正及整数毫伏换算的实现。
++ */
++
++#include "adc_offset.h"
++
++uint16_t adc_offset_mv(uint16_t sample, uint16_t zero) {
++    const uint32_t full_scale_counts = UINT32_C(4095);
++    const uint32_t reference_mv = UINT32_C(3300);
++    if (sample <= zero) {
++        return 0;
++    }
++    uint32_t counts = (uint32_t)sample - zero;
++    if (counts > full_scale_counts) {
++        counts = full_scale_counts;
++    }
++    return (uint16_t)((counts * reference_mv + full_scale_counts / 2U) / full_scale_counts);
++}
+diff --git a/05_Firmware/Core/adc_offset.h b/05_Firmware/Core/adc_offset.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..728351774c1952524ceb90822a1717a17ec9874d
+--- /dev/null
++++ b/05_Firmware/Core/adc_offset.h
+@@ -0,0 +1,22 @@
++/**
++ * @file adc_offset.h
++ * @brief 单次 ADC 采样的零偏扣除与毫伏换算。
++ */
++
++#ifndef ADC_OFFSET_H_
++#define ADC_OFFSET_H_
++
++#include <stdint.h>
++
++/**
++ * @brief 将扣除零偏后的 ADC 计数换算为最接近的整数毫伏。
++ * @param[in] sample 原始采样计数，范围为 0 至 65535。
++ * @param[in] zero 零偏计数，范围为 0 至 65535。
++ * @return 换算电压，范围为 0 至 3300 mV。
++ *
++ * d 为 sample 减 zero 后限幅至 [0, 4095] 的计数。满量程 4095 对应 3300 mV，
++ * 返回值等于 (3300 * d + 2047) / 4095 向下取整。函数只使用局部数据，可重入。
++ */
++uint16_t adc_offset_mv(uint16_t sample, uint16_t zero);
++
++#endif /* ADC_OFFSET_H_ */
+diff --git a/08_Verification/test_adc_offset.c b/08_Verification/test_adc_offset.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..54a4df01436a71473d8cfe4b3218e0413fe8b972
+--- /dev/null
++++ b/08_Verification/test_adc_offset.c
+@@ -0,0 +1,37 @@
++/**
++ * @file test_adc_offset.c
++ * @brief 用已知计数与电压对验证零偏扣除、舍入和饱和边界。
++ */
++
++#include "adc_offset.h"
++
++#include <stdio.h>
++
++/**
++ * @brief 在宿主机逐项比较实测毫伏与期望值。
++ * @return 全部用例通过时返回 0，首次失配时返回 1。
++ */
++int main(void) {
++    const struct {
++        uint16_t sample;
++        uint16_t zero;
++        uint16_t expected_mv;
++    } cases[] = {
++        {0, UINT16_MAX, 0},     {UINT16_MAX, UINT16_MAX, 0},
++        {101, 100, 1},          {103, 100, 2},
++        {4094, 0, 3299},        {4195, 100, 3300},
++        {4196, 100, 3300},      {UINT16_MAX, 0, 3300},
++        {UINT16_MAX, 65534, 1},
++    };
++    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
++        uint16_t actual_mv = adc_offset_mv(cases[i].sample, cases[i].zero);
++        if (actual_mv != cases[i].expected_mv) {
++            fprintf(stderr, "sample=%u zero=%u expected=%u mV actual=%u mV\n",
++                    (unsigned)cases[i].sample, (unsigned)cases[i].zero,
++                    (unsigned)cases[i].expected_mv, (unsigned)actual_mv);
++            return 1;
++        }
++    }
++    printf("PASS: %zu ADC offset cases\n", sizeof(cases) / sizeof(cases[0]));
++    return 0;
++}
