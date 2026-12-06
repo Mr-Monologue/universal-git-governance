@@ -133,7 +133,7 @@ def package(name, root=ROOT, require_installable=True):
     """Snapshot canonical source; never repair/synchronize or execute Skill scripts."""
     if __package__:
         from .validate import frontmatter
-        from .validate_embedded_c import check_document
+        from .markdown_checks import check_document
         from .sync_embedded_c_skill import COPIES as C_COPIES
         from .sync_embedded_project_skill import COPIES as PROJECT_COPIES
         from .validate_embedded_c_skill import REQUIRED as C_REQUIRED
@@ -142,7 +142,7 @@ def package(name, root=ROOT, require_installable=True):
         from .sync_review_skill import COPIES as REVIEW_COPIES
     else:
         from validate import frontmatter
-        from validate_embedded_c import check_document
+        from markdown_checks import check_document
         from sync_embedded_c_skill import COPIES as C_COPIES
         from sync_embedded_project_skill import COPIES as PROJECT_COPIES
         from validate_embedded_c_skill import REQUIRED as C_REQUIRED
@@ -211,9 +211,9 @@ def package(name, root=ROOT, require_installable=True):
 def check_package_documents(files, dirs):
     """Reuse the existing link parser against the actual in-memory package inventory."""
     if __package__:
-        from .validate_embedded_c import check_document
+        from .markdown_checks import check_document
     else:
-        from validate_embedded_c import check_document
+        from markdown_checks import check_document
     entries = {'/package', *('/package/' + p for p in files), *('/package/' + p for p in dirs)}
     class InventoryPath:
         def __init__(self, value):
@@ -263,7 +263,10 @@ def validate_archive(payload, name):
     require(name in EXPECTED, 'Unknown archive Skill')
     files = {}
     with zipfile.ZipFile(io.BytesIO(payload)) as zipped:
+        expanded = 0
         for item in zipped.infolist():
+            expanded += item.file_size
+            require(expanded <= 50_000_000, 'Archive exceeds total expanded size limit')
             relative(item.filename)
             require(item.filename.startswith(name + '/'), 'Wrong ZIP root')
             mode = item.external_attr >> 16

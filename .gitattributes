@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.zip binary
+tests/fixtures/bootstrap/*/packages.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
+tests/fixtures/bootstrap/assets/*.blob binary

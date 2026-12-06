@@ -1,7 +1,5 @@
 # tools
 
-跨项目可复用的生成器、安装器与校验工具；预期内容是有输入输出约定的 Tool。仓库自身维护脚本目前位于 scripts，本次不实现生成器或安装器。
-
-当前状态：Scaffold / 尚未实现功能。
+跨项目工具的调用入口。已实现的 [Cloud Bootstrap v1](cloud-bootstrap/README.md) 可从指定 GitHub 发行解析和安装固定版本的 Skill，支持独立 Python ZIP 应用。
 
 返回 [工程体系入口](../README.md)。

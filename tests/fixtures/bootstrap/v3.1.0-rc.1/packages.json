@@ -1,0 +1,31 @@
+{
+  "repository_version": "v3.1.0-rc.1",
+  "release_tag": "v3.1.0-rc.1",
+  "release_commit": "b53c79a3f698b6a5df4b1004e8e7d758e89eefed",
+  "skills": [
+    {
+      "name": "git-governance",
+      "version": "3.0.0",
+      "status": "stable",
+      "filename": "git-governance-3.0.0-stable.zip",
+      "sha256": "022d6012cd8ad4a7077d4d4f6b4ced46c1055f8359c2a6d5fba624fd49ad53ca",
+      "size_bytes": 24600
+    },
+    {
+      "name": "embedded-c-module",
+      "version": "0.1.0",
+      "status": "preview",
+      "filename": "embedded-c-module-0.1.0-preview.zip",
+      "sha256": "136a9b7fbd76fb9eeb1ce0e85baf77915e1a9f2158fc048d38034ddfde309479",
+      "size_bytes": 77390
+    },
+    {
+      "name": "embedded-project-init",
+      "version": "0.1.0",
+      "status": "preview",
+      "filename": "embedded-project-init-0.1.0-preview.zip",
+      "sha256": "642d598c8302e4790560f53029d0d5a91b16c383882a5cd201b0a224d2ee37b0",
+      "size_bytes": 25198
+    }
+  ]
+}
