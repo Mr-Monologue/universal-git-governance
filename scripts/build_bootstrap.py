@@ -1,6 +1,7 @@
 """Build deterministic standard-library-only Bootstrap zipapp; never publish it."""
 import argparse
 import io
+import json
 from pathlib import Path
 import sys
 import zipfile
@@ -16,17 +17,21 @@ MODULES = ('cloud_bootstrap.py', 'skill_dist.py', 'skill_dist_support.py', 'mark
            'project_skill_lock.py', 'skill_update_discovery.py', 'skill_freeze.py', 'skill_lifecycle.py')
 
 
-def payload(root=support.ROOT):
+def payload(root=support.ROOT, *, catalog_bytes=None, new_manifests=None):
+    if catalog_bytes is None:
+        catalog_bytes = (root / 'catalog/bootstrap-v1.json').read_bytes()
     files = {'__main__.py': b'from scripts.cloud_bootstrap import main\nraise SystemExit(main())\n',
              'scripts/__init__.py': b'', 'LICENSE': (root / 'LICENSE').read_bytes(),
-             'catalog/bootstrap-v1.json': (root / 'catalog/bootstrap-v1.json').read_bytes()}
+             'catalog/bootstrap-v1.json': catalog_bytes}
     files.update({'scripts/' + name: (root / 'scripts' / name).read_bytes() for name in MODULES})
     files['scripts/workflow_state.py'] = (
         root / 'skills/engineering-workflow/scripts/validate_state.py').read_bytes()
-    catalog = support.read_json(root / 'catalog/bootstrap-v1.json')
+    catalog = json.loads(catalog_bytes, object_pairs_hook=support.unique)
     for tag, pin in catalog['releases'].items():
         support.relative(tag)
-        raw = (root / 'tests/fixtures/bootstrap' / tag / 'packages.json').read_bytes()
+        raw = (new_manifests or {}).get(tag)
+        if raw is None:
+            raw = (root / 'tests/fixtures/bootstrap' / tag / 'packages.json').read_bytes()
         support.require(support.sha(raw) == pin['manifest_sha256'], f'Frozen manifest mismatch: {tag}')
         files[f'scripts/release_manifests/{tag}/packages.json'] = raw
     stream = io.BytesIO()
