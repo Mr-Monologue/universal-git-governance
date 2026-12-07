@@ -6,9 +6,11 @@ import tempfile
 if __package__:
     from . import skill_dist as dist
     from . import skill_dist_support as support
+    from . import skill_freeze as freeze
 else:
     import skill_dist as dist
     import skill_dist_support as support
+    import skill_freeze as freeze
 
 
 def _strings(values, label, allowed=None):
@@ -30,19 +32,46 @@ def _entry(catalog, manifests, tag, name):
             'channel': item['status'], 'sha256': item['sha256']}
 
 
-def validate_lock(lock, catalog, manifests):
-    """Validate schema v1 and every claimed identity against verified manifest inputs."""
-    support.require(isinstance(lock, dict) and set(lock) == {
-        'schema_version', 'repository', 'skills', 'rules', 'update_policy'
-    } and type(lock['schema_version']) is int and lock['schema_version'] == 1,
-        'Unsupported project lock schema')
-    support.require(lock['repository'] == catalog['repository'], 'Lock repository mismatch')
-    policy = lock['update_policy']
-    support.require(isinstance(policy, dict) and set(policy) == {
-        'mode', 'release_channels', 'skill_channels'
-    } and policy['mode'] in ('fixed', 'notify'), 'Invalid project update policy')
+def _validate_policy(policy, schema, catalog, manifests, selected):
+    support.require(isinstance(policy, dict), 'Invalid project update policy')
+    mode = policy.get('mode')
+    extended = mode in ('controlled', 'preauthorized')
+    support.require((schema == 2 and extended) or (schema == 1 and mode in ('fixed', 'notify')),
+                    'Unsupported project policy for this schema')
+    keys = {'mode', 'release_channels', 'skill_channels'}
+    support.require(set(policy) == (keys | {'grants'} if mode == 'preauthorized' else keys),
+                    'Invalid policy fields')
     for key in ('release_channels', 'skill_channels'):
         _strings(policy[key], key, {'stable', 'preview'})
+    if mode != 'preauthorized':
+        return
+    grants = policy['grants']
+    support.require(isinstance(grants, list) and grants, 'Explicit per-Skill compatibility grants required')
+    required = {'skill', 'from_version', 'to_version', 'from_sha256', 'to_sha256', 'release_tag',
+                'authorization', 'compatibility_evidence', 'condition'}
+    for grant in grants:
+        support.require(isinstance(grant, dict) and set(grant) == required
+                        and all(isinstance(v, str) and v.strip() for v in grant.values())
+                        and grant['skill'] in selected and grant['condition'] == 'clean_managed',
+                        'Invalid compatibility grant')
+        name, tag = grant['skill'], grant['release_tag']
+        target = _entry(catalog, manifests, tag, name)
+        support.require((target['version'], target['sha256']) == (grant['to_version'], grant['to_sha256'])
+                        and catalog['releases'][tag]['channel'] in policy['release_channels']
+                        and target['channel'] in policy['skill_channels'], 'Invalid grant target or channel')
+        sources = [item for manifest in manifests.values() for item in manifest['skills'] if item['name'] == name]
+        support.require(any((item['version'], item['sha256']) == (grant['from_version'], grant['from_sha256'])
+                            for item in sources), 'Unknown grant source')
+
+
+def validate_lock(lock, catalog, manifests):
+    """Validate both project lock schemas against verified manifest inputs."""
+    support.require(isinstance(lock, dict) and set(lock) == {
+        'schema_version', 'repository', 'skills', 'rules', 'update_policy'
+    } and type(lock['schema_version']) is int and lock['schema_version'] in (1, 2),
+        'Unsupported project lock schema')
+    support.require(lock['repository'] == catalog['repository'], 'Lock repository mismatch')
+    _validate_policy(lock['update_policy'], lock['schema_version'], catalog, manifests, lock['skills'])
     for rule in _strings(lock['rules'], 'rules'):
         support.relative(rule)
     support.require(isinstance(lock['skills'], dict) and lock['skills'], 'Empty/invalid lock selection')
@@ -148,36 +177,29 @@ def inspect_project(project, catalog, manifests, user_skills=None):
 
 
 def _write_lock(path, before, desired):
-    """Serialize concurrent tool writers and replace the complete file only."""
-    guard = support.safe_path(path.with_name(path.name + '.writing'))
-    with guard.open('xb'):
-        pass
+    """Caller holds the project lifecycle guard; publish the complete CAS result."""
+    legacy = support.safe_path(path.with_name(path.name + '.writing'))
+    support.require(not legacy.exists(), 'Unresolved write from an earlier lock tool')
+    current = path.read_bytes() if support.safe_path(path).exists() else None
+    support.require(current == before, 'Lock changed during preview; retry with fresh input')
+    if current == desired:
+        return 'UNCHANGED'
+    tmp = None
     try:
-        current = path.read_bytes() if support.safe_path(path).exists() else None
-        support.require(current == before, 'Lock changed during preview; retry with fresh input')
-        if current == desired:
-            return 'UNCHANGED'
         with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.skill-lock-', delete=False) as temp:
             tmp = Path(temp.name)
-            try:
-                temp.write(desired)
-                temp.flush()
-                os.fsync(temp.fileno())
-            except BaseException:
-                temp.close()
-                tmp.unlink()
-                raise
-        try:
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
+            temp.write(desired)
+            temp.flush()
+            os.fsync(temp.fileno())
+        os.replace(tmp, path)
         return 'WRITTEN'
     finally:
-        guard.unlink()
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 def prepare_lock(project, catalog, manifests, tag, selections, policy=None, release_channels=None,
-                 skill_channels=None, rules=None, apply=False):
+                 skill_channels=None, rules=None, apply=False, policy_spec=None):
     project = support.safe_path(project)
     path = support.safe_path(project / '.agents/skills.lock.json')
     before = path.read_bytes() if path.exists() else None
@@ -194,6 +216,7 @@ def prepare_lock(project, catalog, manifests, tag, selections, policy=None, rele
                         'Installed files/receipt do not match approved release: ' + name)
         approved[name] = entry
     old_policy = previous.get('update_policy', {})
+    simple_override = any(v is not None for v in (policy, release_channels, skill_channels))
     if release_channels is None:
         release_channels = old_policy.get('release_channels', [catalog['releases'][tag]['channel']])
     if skill_channels is None:
@@ -203,8 +226,31 @@ def prepare_lock(project, catalog, manifests, tag, selections, policy=None, rele
             'update_policy': {'mode': old_policy.get('mode', 'fixed') if policy is None else policy,
                               'release_channels': _strings(release_channels, 'release channels'),
                               'skill_channels': _strings(skill_channels, 'skill channels')}}
+    if policy_spec is not None:
+        support.require(not simple_override and isinstance(policy_spec, dict)
+                        and policy_spec.get('mode') in ('controlled', 'preauthorized'),
+                        'Supply an explicit controlled/preauthorized policy separately')
+        lock['update_policy'] = dict(policy_spec)
+    elif not simple_override and old_policy:
+        lock['update_policy'] = dict(old_policy)
+    if lock['update_policy']['mode'] in ('controlled', 'preauthorized'):
+        lock['schema_version'] = 2
     validate_lock(lock, catalog, manifests)
+    for key in ('release_channels', 'skill_channels'):
+        lock['update_policy'][key] = sorted(lock['update_policy'][key])
+    if 'grants' in lock['update_policy']:
+        lock['update_policy']['grants'] = sorted(lock['update_policy']['grants'], key=support.encoded)
     for key in lock['rules']:
         support.require(support.safe_path(project / key).is_file(), 'Missing project rule: ' + key)
-    status = _write_lock(path, before, support.encoded(lock)) if apply else 'PREVIEW'
+    status = 'PREVIEW'
+    if apply:
+        with freeze.guard(project):
+            freeze.require_idle(project)
+            latest = inspect_project(project, catalog, manifests)
+            support.require(not latest['management_entries_to_review']
+                            and all(latest['skills'].get(n) == report['skills'][n] for n in names),
+                            'Installed content changed before locking')
+            if previous != lock:
+                freeze.require_exception(freeze.inspect_freezes(project, previous))
+            status = _write_lock(path, before, support.encoded(lock))
     return {'status': status, 'lock': lock}

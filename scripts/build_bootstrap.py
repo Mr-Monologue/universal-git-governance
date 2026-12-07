@@ -13,7 +13,7 @@ else:
     import skill_dist_support as support
 
 MODULES = ('cloud_bootstrap.py', 'skill_dist.py', 'skill_dist_support.py', 'markdown_checks.py',
-           'project_skill_lock.py', 'skill_update_discovery.py')
+           'project_skill_lock.py', 'skill_update_discovery.py', 'skill_freeze.py', 'skill_lifecycle.py')
 
 
 def payload(root=support.ROOT):
@@ -21,6 +21,8 @@ def payload(root=support.ROOT):
              'scripts/__init__.py': b'', 'LICENSE': (root / 'LICENSE').read_bytes(),
              'catalog/bootstrap-v1.json': (root / 'catalog/bootstrap-v1.json').read_bytes()}
     files.update({'scripts/' + name: (root / 'scripts' / name).read_bytes() for name in MODULES})
+    files['scripts/workflow_state.py'] = (
+        root / 'skills/engineering-workflow/scripts/validate_state.py').read_bytes()
     catalog = support.read_json(root / 'catalog/bootstrap-v1.json')
     for tag, pin in catalog['releases'].items():
         support.relative(tag)

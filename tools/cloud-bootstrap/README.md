@@ -58,3 +58,26 @@ Agent 使用同一个 Bootstrap 入口，每次提供项目根目录、可信仓
 JSON 输出中，`local` 表示实际文件、收据及已有锁，`lock_action` 给出本次预览或写入结果，`cloud` 给出独立的查询状态。读取本地结果无须联网。运行时发现与调用需要客户端会话证据，本工具输出 `runtime_evidence` 标明检查边界。项目规则入口只核对文件存在；是否启用仍由客户端验证。
 
 如果项目允许的聚合渠道出现尚无可信清单的公开发行，而已验证发行里没有更新，云端状态为 `UNKNOWN`。查看 `checked_releases` 和 `unverified_releases` 可以区分两组发行。渠道之外的公开 Tag 也可列出，项目不会据此改变已批准的版本。
+
+## 受控升级、任务冻结与历史回滚
+
+已有项目可以请 Agent：“先预览把 embedded-c-module 从 RC.1 的 0.1.0 升到 RC.2 的 0.1.1。给我看两端的 SHA、当前任务冻结、项目规则影响和恢复依据，等我批准这一份计划后再执行。”回滚时给出可信的历史 Tag 和精确版本，同样先预览，再批准。
+
+Agent 沿用上文的仓库、项目、Catalog 和摘要参数。下表列出各动作额外需要的信息。
+
+| 项目动作 | Agent 操作 |
+| --- | --- |
+| `lock` | 要启用受控策略，先以当前已安装且匹配的精确版本预览锁，提供 `--policy-file` 指向项目批准的策略 JSON。经授权后加 `--apply` 写锁。 |
+| `freeze` | 任务启动时指定项目内现有的 `--task-contract`、`--task-state`。预览后显式 `--apply` 登记快照。新会话使用同一项目根，无参查询所有已登记任务的冻结状态。 |
+| `upgrade`、`rollback` | 指定 `--tag` 和可重复的 `--skill 名称@精确版本`。默认预览；执行需 `--apply --approved-plan 摘要`。受控升级和历史回滚还须用 `--authorization` 记录 Owner 对该计划的批准依据。 |
+| `operation-status`、`recover` | 查询当前操作、逐包结果和可恢复位置。先核对现场；需要执行恢复时，使用 `recover --apply --approved-plan 原计划摘要`。 |
+
+受控策略示例为 `{"mode":"controlled","release_channels":["preview"],"skill_channels":["preview"]}`。原有 `fixed` 和 `notify` 项目继续沿用既有策略。使用 `preauthorized` 时，还要在 `grants` 中列明获准的 Skill、起止版本和摘要、目标发行 Tag、兼容性依据、批准记录及执行条件。预授权只适用于记录中的精确转换。策略文件和批准引用由 Owner 或其指定执行者提供。
+
+显式启用执行策略会将锁写为 Schema v2，现有 Schema v1 仍可读取。每项预授权使用 `skill`、`from_version`、`from_sha256`、`to_version`、`to_sha256`、`release_tag`、`compatibility_evidence`、`authorization` 和 `condition`，当前执行条件为 `clean_managed`。Agent 应引用已核对的兼容验证记录和实际授权；程序检查字段、精确身份和当前状态，工程师判断兼容证据是否充分。
+
+三个角色应在同一项目基线下工作。登记冻结后，Agent 从任务状态取得完成证据。任务中途确需例外时，使用 `--freeze-exception` 提供批准记录，覆盖受影响的任务、验证证据和客户端会话；随后将基线差异交接给各角色。遇到项目已声明或已识别的适配规则影响时，先核对计划，使用 `--approve-rule-impact` 表达对保留项目文件的明确批准。涉及规则的单独编辑应按项目既有授权执行。
+
+例外记录使用 `tasks` 列出全部进行中的已登记任务，用 `authorization`、`evidence_impact` 和 `session_impact` 记录批准、需要复验的证据和需要重开的客户端会话。冻结保留原任务身份；例外执行后查询 `baseline_matches` 可见原基线与当前项目之间的差异。新会话应复用原契约和状态文件。
+
+按单包顺序执行。若中断，先查看 `operation-status`，分别核对受管目录、收据、项目锁和操作记录。恢复依据是已核验的旧发行身份及资产。残留分发事务或无法与可信库存对应的现场需要人工核对；保留原文件和日志。多包操作应分别读取已成功、失败及未执行项，再决定恢复或重新预览。

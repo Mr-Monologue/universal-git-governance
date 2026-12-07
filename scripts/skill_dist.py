@@ -109,7 +109,8 @@ def manage(action, name, target, apply=False, root=ROOT):
     return manage_bundle(action, name, target, bundle, apply, root)
 
 
-def manage_bundle(action, name, target, bundle, apply=False, root=ROOT):
+def manage_bundle(action, name, target, bundle, apply=False, root=ROOT, *, expected_record=None,
+                  transaction_id=None):
     """Shared transaction engine; caller supplies a validated immutable snapshot."""
     require(action in ('install', 'upgrade', 'remove'), 'Unknown management action')
     target, skill, receipt = target_paths(target, name, root)
@@ -118,6 +119,8 @@ def manage_bundle(action, name, target, bundle, apply=False, root=ROOT):
         old, old_tree = verify_at(skill, receipt, name)
     elif action != 'install':
         raise ValueError('No managed installation to ' + action)
+    if expected_record is not None:
+        require(old == expected_record, 'Managed installation differs from approved starting version')
     new = record(bundle) if bundle else None
     if action == 'install' and old:
         require(old == new, 'Already installed with different content; use upgrade')
@@ -130,12 +133,14 @@ def manage_bundle(action, name, target, bundle, apply=False, root=ROOT):
     made_dirs, made_files = [], []
     state = receipt.parent
     lock = state / 'lock'
-    transaction = state / ('txn-' + uuid.uuid4().hex)
+    txid = uuid.uuid4().hex if transaction_id is None else transaction_id
+    require(len(txid) == 32 and all(c in '0123456789abcdef' for c in txid), 'Invalid transaction ID')
+    transaction = state / ('txn-' + txid)
     staged, backup, pending, old_record = (transaction / n for n in ('new', 'old', 'record.json', 'old.json'))
     moved_old = moved_record = installed = recorded = committed = locked = False
     try:
         mkdirs(state, made_dirs)
-        write_new(lock, b'Local distribution transaction; do not remove without review\n', made_files)
+        write_new(lock, ('Local distribution transaction ' + txid + '\n').encode('ascii'), made_files)
         locked = True
         # Recheck under our lock. This serializes this tool, not arbitrary other programs.
         if old is not None:
@@ -204,7 +209,8 @@ def manage_bundle(action, name, target, bundle, apply=False, root=ROOT):
             raise OSError(f'{error}; recovery incomplete; retain {transaction}: ' + '; '.join(failures)) from error
         raise
     finally:
-        if locked or lock in made_files:
+        if not committed and (locked or lock in made_files) and not (
+                transaction_id is not None and transaction.exists()):
             safe_path(lock).unlink()
         if not committed:
             for path in reversed(made_dirs):
@@ -221,6 +227,7 @@ def manage_bundle(action, name, target, bundle, apply=False, root=ROOT):
             require(read_json(old_record) == old, 'Backup record changed')
             old_record.unlink()
         transaction.rmdir()
+        safe_path(lock).unlink()
     except (OSError, ValueError) as error:
         raise OSError(f'{action} committed, cleanup incomplete at {transaction}: {error}') from error
     return f'PASS: {action} {name}'
