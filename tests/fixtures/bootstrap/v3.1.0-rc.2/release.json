@@ -1,0 +1,27 @@
+{
+  "assets": [
+    {
+      "browser_download_url": "https://github.com/Mr-Monologue/universal-git-governance/releases/download/v3.1.0-rc.2/embedded-c-module-0.1.1-preview.zip",
+      "name": "embedded-c-module-0.1.1-preview.zip",
+      "size": 99327
+    },
+    {
+      "browser_download_url": "https://github.com/Mr-Monologue/universal-git-governance/releases/download/v3.1.0-rc.2/embedded-project-init-0.1.0-preview.zip",
+      "name": "embedded-project-init-0.1.0-preview.zip",
+      "size": 25198
+    },
+    {
+      "browser_download_url": "https://github.com/Mr-Monologue/universal-git-governance/releases/download/v3.1.0-rc.2/git-governance-3.0.0-stable.zip",
+      "name": "git-governance-3.0.0-stable.zip",
+      "size": 24600
+    },
+    {
+      "browser_download_url": "https://github.com/Mr-Monologue/universal-git-governance/releases/download/v3.1.0-rc.2/packages.json",
+      "name": "packages.json",
+      "size": 960
+    }
+  ],
+  "draft": false,
+  "prerelease": true,
+  "tag_name": "v3.1.0-rc.2"
+}

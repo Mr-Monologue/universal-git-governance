@@ -45,6 +45,8 @@ jobs:
         run: python scripts/validate_embedded_project_skill.py
       - name: Validate Skill distribution foundation
         run: python scripts/validate_skill_distribution.py
+      - name: Validate pinned Bootstrap inventories and standalone build
+        run: python scripts/validate_cloud_bootstrap.py
       - name: Check Engineering Workflow distribution copies
         run: python scripts/sync_workflow_skill.py --check
       - name: Check Agent Code Review distribution copies

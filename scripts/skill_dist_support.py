@@ -133,7 +133,7 @@ def package(name, root=ROOT, require_installable=True):
     """Snapshot canonical source; never repair/synchronize or execute Skill scripts."""
     if __package__:
         from .validate import frontmatter
-        from .validate_embedded_c import check_document
+        from .markdown_checks import check_document
         from .sync_embedded_c_skill import COPIES as C_COPIES
         from .sync_embedded_project_skill import COPIES as PROJECT_COPIES
         from .validate_embedded_c_skill import REQUIRED as C_REQUIRED
@@ -142,7 +142,7 @@ def package(name, root=ROOT, require_installable=True):
         from .sync_review_skill import COPIES as REVIEW_COPIES
     else:
         from validate import frontmatter
-        from validate_embedded_c import check_document
+        from markdown_checks import check_document
         from sync_embedded_c_skill import COPIES as C_COPIES
         from sync_embedded_project_skill import COPIES as PROJECT_COPIES
         from validate_embedded_c_skill import REQUIRED as C_REQUIRED
@@ -164,7 +164,8 @@ def package(name, root=ROOT, require_installable=True):
         required.update(PROJECT_REQUIRED)
         copies = PROJECT_COPIES
     elif name == 'engineering-workflow':
-        required.update(('README.md', 'assets/project-agents.md', 'scripts/validate_state.py', 'scripts/preflight.py'))
+        required.update(('README.md', 'assets/project-agents.md', 'scripts/validate_state.py',
+                         'scripts/preflight.py', 'scripts/lifecycle_preflight.py'))
         for key, expected in workflow_copies(root):
             require(files.get(key) == expected, f'Workflow source/copy drift: {key}')
     elif name == 'agent-code-review':
@@ -192,7 +193,7 @@ def package(name, root=ROOT, require_installable=True):
     if entry['channel'] == 'stable':
         require(version == '3.0.0', 'Git Governance must remain 3.0.0')
     else:
-        expected_version = '0.1.1' if name == 'embedded-c-module' else '0.1.0'
+        expected_version = '0.1.1' if name in ('embedded-c-module', 'engineering-workflow') else '0.1.0'
         require(version == expected_version and metadata['metadata'].get('status') == 'draft',
                 f'Expected {name} Draft {expected_version}')
     for key, content in files.items():
@@ -211,9 +212,9 @@ def package(name, root=ROOT, require_installable=True):
 def check_package_documents(files, dirs):
     """Reuse the existing link parser against the actual in-memory package inventory."""
     if __package__:
-        from .validate_embedded_c import check_document
+        from .markdown_checks import check_document
     else:
-        from validate_embedded_c import check_document
+        from markdown_checks import check_document
     entries = {'/package', *('/package/' + p for p in files), *('/package/' + p for p in dirs)}
     class InventoryPath:
         def __init__(self, value):
@@ -263,7 +264,10 @@ def validate_archive(payload, name):
     require(name in EXPECTED, 'Unknown archive Skill')
     files = {}
     with zipfile.ZipFile(io.BytesIO(payload)) as zipped:
+        expanded = 0
         for item in zipped.infolist():
+            expanded += item.file_size
+            require(expanded <= 50_000_000, 'Archive exceeds total expanded size limit')
             relative(item.filename)
             require(item.filename.startswith(name + '/'), 'Wrong ZIP root')
             mode = item.external_attr >> 16
