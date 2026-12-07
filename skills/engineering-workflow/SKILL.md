@@ -2,11 +2,13 @@
 name: engineering-workflow
 description: 按工程任务契约启动、分工、审查、定向修复、架构复审和交接。当用户要求推进工程任务、统筹 Agent、恢复已有任务或判断是否可以验收时使用。
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   status: "draft"
 ---
 
 # 工程工作流
+
+工程打开、START、RESUME、角色交接、COMPLETE 或任务切换时，**先从当前项目根运行本包只读 `scripts/preflight.py`**。读取当前任务的角色就绪记录，按[部署协议](references/ROLE_SKILL_DEPLOYMENT.md)选用对应事件。根据实测结果决定继续、保留冻结、安排 Implementer 执行获准操作或请 Owner 决定；具体参数见 [README](README.md)。将必要的版本准入结果带入当次任务，随后再处理功能。
 
 开工、恢复及切换任务前先执行[任务分支准入](references/TASK_CONTRACT.md)，记录实际分支、任务基线和集成目标；验收时核实该目标上的交付证据。
 

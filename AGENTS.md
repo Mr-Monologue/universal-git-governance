@@ -1,5 +1,7 @@
 # Agent 工程入口
 
+项目打开、任务开始/恢复、角色交接及完成/切换时，优先运行已部署 Workflow 的角色预检；部署版本支持生命周期事件时，按对应事件读取本项目锁、冻结和事务结果，再决定下一步。当前工作使用已批准的运行副本和工具摘要。
+
 Engineering System 自身按 [Engineering Workflow](skills/engineering-workflow/SKILL.md) 管理任务。Orchestrator 在开工、恢复、切换任务时按[契约](standards/workflow/TASK_CONTRACT.md)核实任务 ID、实际分支、基线、目标及角色。Implementer 仅在准入通过和授权范围内执行，Reviewer 核实候选与测试版本，Owner 分别授权版本交付。里程碑记录 Feature、develop、release 各自的实交状态。
 
 先检查仓库已有规范、工作区状态与用户当次授权。

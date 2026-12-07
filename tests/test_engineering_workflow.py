@@ -276,13 +276,13 @@ class WorkflowTests(unittest.TestCase):
 
     def test_installed_missing_conflict_and_session_evidence(self):
         profile = self.profile("Reviewer", "contract scope independence budget")
-        spec = dict(name=NAME, version="0.1.0", required_levels=["INSTALLED"], archive=str(self.archive),
+        spec = dict(name=NAME, version="0.1.1", required_levels=["INSTALLED"], archive=str(self.archive),
                     sha256=hashlib.sha256(self.payload).hexdigest())
         profile["skills"] = [spec]
         self.assertIn("DISCOVERED NOT CONFIRMED", self.preflight(profile))
         spec["required_levels"].append("DISCOVERED")
         self.preflight(profile, code=1)
-        spec["evidence"] = {"DISCOVERED": dict(result="PASS", version="0.1.0", path=str(self.package),
+        spec["evidence"] = {"DISCOVERED": dict(result="PASS", version="0.1.1", path=str(self.package),
                                                session="current", reference="fixture session inventory")}
         self.preflight(profile)
         spec["evidence"]["DISCOVERED"]["session"] = "earlier"
@@ -291,7 +291,7 @@ class WorkflowTests(unittest.TestCase):
         candidate = other / NAME
         candidate.mkdir(parents=True)
         current = (self.package / "SKILL.md").read_text(encoding="utf-8")
-        (candidate / "SKILL.md").write_text(current.replace("0.1.0", "1.0.0"), encoding="utf-8")
+        (candidate / "SKILL.md").write_text(current.replace("0.1.1", "1.0.0"), encoding="utf-8")
         report = self.preflight(profile, "--visible-skills", other, code=1)
         self.assertIn("1.0.0", report)
         self.assertIn("conflicting", report)

@@ -81,3 +81,14 @@ Agent 沿用上文的仓库、项目、Catalog 和摘要参数。下表列出各
 例外记录使用 `tasks` 列出全部进行中的已登记任务，用 `authorization`、`evidence_impact` 和 `session_impact` 记录批准、需要复验的证据和需要重开的客户端会话。冻结保留原任务身份；例外执行后查询 `baseline_matches` 可见原基线与当前项目之间的差异。新会话应复用原契约和状态文件。
 
 按单包顺序执行。若中断，先查看 `operation-status`，分别核对受管目录、收据、项目锁和操作记录。恢复依据是已核验的旧发行身份及资产。残留分发事务或无法与可信库存对应的现场需要人工核对；保留原文件和日志。多包操作应分别读取已成功、失败及未执行项，再决定恢复或重新预览。
+
+## 项目 Preflight 与 RC.4 物料准备
+
+项目使用经 Owner 独立批准的两项摘要定位本次部署。开发基线 017C 的运行器 SHA-256 为 `b31b10197e2a2cebd09220e05dd026bc0a34911b9cbd1ae8a761f7dc6b513570`，其 RC.1–RC.3 Catalog 为 `7aadcb2824befbba1672c7617a2f92e2fb77ca71bee01e453cae01c4e6f1b4ec`。RC.3 公开资产只有五个 ZIP 和清单。将 017C 运行器部署到历史项目时，应使用该提交的可复现构建及批准摘要。以后采用公开发布的独立运行器时，按如下顺序绑定新身份。
+
+1. 冻结已验证的候选源码提交。五个 Skill ZIP 按该源树确定性构建；`packages.json` 保存各包版本、渠道、字节数、摘要及源提交。在 staging 阶段记录候选 SHA。正式晋升产生新提交时，以实际 release 提交重新生成和验收，不能搬用候选清单摘要。
+2. 用清单原始字节摘要、提交及逐包文件库存扩展外置 `bootstrap-v1.json`，保留历史 Tag 的冻结记录。再构建独立运行器，将对应的已核验清单纳入运行资源。清单不引用自身、Catalog 或运行器的摘要。
+3. 对五个 ZIP、清单、运行器、Catalog 及随资产交付的项目部署与迁移说明生成 `checksums.json`。由 Owner 在可信渠道独立发布或签名该文件的摘要，明确绑定仓库、版本、源提交；信任根置于这组下载资产之外。项目先核对批准记录，再核对各资产。新运行器或新 Catalog 单独取得批准，禁止静默自更新。
+4. Agent 将经核验的运行器和 Catalog 放在项目 `.agents/bootstrap/`，采用[项目部署入口](../../templates/workflow/project-deployment.md)中的固定文件名。在 Windows 和 Linux 都可用独立 Python 解释器运行 `python -I -S -B <运行器路径> --help`。实际角色预检使用已安装 Workflow 的事件入口；独立项目无需 Engineering System 源码。
+
+由 Agent 在已提交的候选上运行 `python scripts/stage_bootstrap_release.py --tag v3.1.0-rc.4 --output <新目录>` 可准备本地验收物料。公开发行需要另行核对最终提交、Tag、签名或独立批准记录、资产可下载性以及独立安装结果。

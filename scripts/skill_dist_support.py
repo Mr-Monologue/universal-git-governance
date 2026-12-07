@@ -164,7 +164,8 @@ def package(name, root=ROOT, require_installable=True):
         required.update(PROJECT_REQUIRED)
         copies = PROJECT_COPIES
     elif name == 'engineering-workflow':
-        required.update(('README.md', 'assets/project-agents.md', 'scripts/validate_state.py', 'scripts/preflight.py'))
+        required.update(('README.md', 'assets/project-agents.md', 'scripts/validate_state.py',
+                         'scripts/preflight.py', 'scripts/lifecycle_preflight.py'))
         for key, expected in workflow_copies(root):
             require(files.get(key) == expected, f'Workflow source/copy drift: {key}')
     elif name == 'agent-code-review':
@@ -192,7 +193,7 @@ def package(name, root=ROOT, require_installable=True):
     if entry['channel'] == 'stable':
         require(version == '3.0.0', 'Git Governance must remain 3.0.0')
     else:
-        expected_version = '0.1.1' if name == 'embedded-c-module' else '0.1.0'
+        expected_version = '0.1.1' if name in ('embedded-c-module', 'engineering-workflow') else '0.1.0'
         require(version == expected_version and metadata['metadata'].get('status') == 'draft',
                 f'Expected {name} Draft {expected_version}')
     for key, content in files.items():

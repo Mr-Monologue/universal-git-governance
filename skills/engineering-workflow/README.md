@@ -1,4 +1,4 @@
-# Engineering Workflow · 0.1.0 Draft / Preview
+# Engineering Workflow · 0.1.1 Draft / Preview
 
 包内包含工程标准、模板和两个只读 Python 3.11+ 标准库脚本。直接读取 [Skill 入口](SKILL.md) 即可执行协议。工作树内的 Agent 优先共享同一个 `.agents/skills/engineering-workflow/`。按需将[项目入口片段](assets/project-agents.md)和已有 AGENTS.md 人工合并，先核对冲突并取得写入授权。
 
@@ -43,8 +43,24 @@ python -I -B scripts/preflight.py readiness.json --project . --visible-skills <�
 {"task_id":"T1","role":"Engineer / Owner","session":"owner-session","capabilities":{"authority":{"result":"PASS","evidence":"授权记录 #1"},"acceptance":{"result":"PASS","evidence":"验收决策 #2"}},"skills":[]}
 ```
 
-Orchestrator 核对 workflow、git、domain、coordination；Implementer 核对 contract、domain、standards、tools；Reviewer 核对 contract、scope、independence、budget。将额外必需能力加入 capabilities；不适用的 git 或 domain 可填 N/A 并写 reason。当前没有发布 agent-code-review，Reviewer 使用正式规范和只读工具核实真实 Diff。
+Orchestrator 核对 workflow、git、domain、coordination；Implementer 核对 contract、domain、standards、tools；Reviewer 核对 contract、scope、independence、budget。将额外必需能力加入 capabilities；不适用的 git 或 domain 可填 N/A 并写 reason。独立审查按契约使用已部署的 agent-code-review 核实真实 Diff。
 
 在 skills 列出契约要求的包。每项填写 name、version、archive（本地已取得的可信 ZIP）、sha256（独立核对的可信摘要）、required_levels（至少 INSTALLED）。脚本比较实际安装的全部文件、版本与归档，并列出指定的所有可见作用域。参数可重复；切换 worktree 后指定新的实际根目录及可见根。遇同名多来源时先报告所有候选及版本，查明解析来源后再继续。预检识别本系统发行包使用的简单 YAML 元数据布局。
 
 DISCOVERED、INVOKED、FUNCTIONALLY_VERIFIED 分别在 evidence 的同名键下记录 result、reference、session、path（实际包目录）、version；reference 指向本次客户端能力清单、调用记录或指定路径的输入/预期/实测结果。预检只对照已提交的记录；CLI 探针、直接阅读、原生会话证据各自标明路径。预检不推断模型内部状态，也不建立跨 Agent 连接。
+
+### 项目生命周期入口
+
+项目可在 AGENTS.md 标注本任务的就绪记录路径，例如 `.agents/readiness.json`。Agent 使用当前角色和会话的记录，在项目根执行下例。Windows 与 Linux 都使用受信的 Python 3.11+；Windows 可将 `python3` 替换为 `py -3` 或项目批准的 Python 解释器路径。
+
+```text
+python3 -I -B .agents/skills/engineering-workflow/scripts/preflight.py .agents/readiness.json --project . --event start --json
+```
+
+工程打开用 `project`，新任务用 `start`，恢复用 `resume`，角色交接用 `handover`，完成和切换分别用 `complete`、`switch`。有项目锁时自动进入生命周期检查；项目也可在就绪记录中显式设置 `"lifecycle": true`。需要离线工作时使用 `--offline`。云端未知时先依据本地证据决定可否继续。
+
+Agent 从本项目 `.agents/bootstrap/cloud-bootstrap.pyz` 和 `.agents/bootstrap/bootstrap-v1.json` 读取运行器与 Catalog。先认证 Workflow 安装包，再使用其内置的固定摘要；改用另一套物料时，必须从 Owner 独立批准的交付记录取得两项 SHA-256，并成对传入 `--runner-sha256` 和 `--catalog-sha256`。项目内下载文件、就绪记录或运行器自己的输出均不能授权替换这两个摘要。缺少物料时先报告确切路径、来源和授权缺口。部署 Agent 经授权逐项核验并放置，再复查。项目规则与本地安装副本按各自授权维护。
+
+根据输出中的角色缺口、事务、冻结和建议动作处理。允许的版本升级或冻结登记由 Implementer 另行执行；完成后在相同任务基线复查。在同一任务切换客户端时，重新提供该会话的实际发现和调用材料。
+
+完成冻结登记后，从原工作树的 START 结果留存 `lifecycle.freeze_sha256`。在恢复、交接、完成或任务切换的就绪记录中填写 `freeze_sha256` 原值，连同原契约、状态及适用的会话证据交给接手角色。

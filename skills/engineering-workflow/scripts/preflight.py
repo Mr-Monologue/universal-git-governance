@@ -1,12 +1,23 @@
 """Inspect recorded role capabilities and visible packages. No installs or Git actions."""
 import argparse
+from contextlib import redirect_stdout
 import hashlib
+import importlib.util
+import io
 import json
 from pathlib import Path
 import re
 import stat
+import subprocess
 import sys
 import zipfile
+
+sys.dont_write_bytecode = True
+# Isolated Python (-I) omits the script directory. Load only this packaged sibling.
+_spec = importlib.util.spec_from_file_location("workflow_lifecycle_preflight",
+                                             Path(__file__).with_name("lifecycle_preflight.py"))
+lifecycle = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(lifecycle)
 
 
 ROLES = {
@@ -76,7 +87,7 @@ def contents_match(directory, archive, digest):
     return expected == actual
 
 
-def check(profile, project, extra):
+def check(profile, project, extra, verified=None):
     role = profile["role"]
     if role not in ROLES or not project.is_dir() or not profile["task_id"]:
         raise ValueError("unknown role, project or task")
@@ -117,11 +128,14 @@ def check(profile, project, extra):
         if not isinstance(levels, list) or "INSTALLED" not in levels or set(levels) - set(LEVELS):
             raise ValueError("invalid required_levels")
         archive = spec.get("archive")
-        verified = bool(archive and spec.get("sha256") and contents_match(
-            directory, Path(archive), spec["sha256"]))
+        installed = (name in (verified or {}) and directory == project / ".agents/skills" / name
+                     and (not spec.get("sha256") or spec["sha256"] == verified[name]["sha256"]))
+        if not installed:
+            installed = bool(archive and spec.get("sha256") and contents_match(
+                directory, Path(archive), spec["sha256"]))
         for level in LEVELS:
             if level == "INSTALLED":
-                result = verified
+                result = installed
             else:
                 record = spec.get("evidence", {}).get(level, {})
                 result = (record.get("result") == "PASS" and record.get("reference")
@@ -142,15 +156,57 @@ def main():
     parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--visible-skills", action="append", default=[], type=Path,
                         help="explicit additional visible Skill root, including user scope")
+    parser.add_argument("--event", choices=lifecycle.EVENTS, default="start")
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--runner-sha256", help="independently approved runner digest")
+    parser.add_argument("--catalog-sha256", help="independently approved catalog digest")
     args = parser.parse_args()
+    project = args.project.resolve()
+    gaps = []
+    summary = {"status": "LEGACY", "operation": "NOT_RUN", "freeze": "NOT_RUN",
+               "cloud": {"status": "NOT_RUN"}, "actions": []}
+    diagnostics = io.StringIO()
+    enabled = False
     try:
         profile = json.loads(args.profile.read_text(encoding="utf-8-sig"))
-        ready = check(profile, args.project.resolve(), [p.resolve() for p in args.visible_skills])
-    except (KeyError, TypeError, AttributeError, OSError, ValueError, zipfile.BadZipFile) as error:
-        print("NOT RUN: check profile, package or path:", error)
-        return 2
-    print("PASS: required capabilities accounted for" if ready else "FAIL: resolve gaps before dependent work")
-    return 0 if ready else 1
+        markers = ("skills.lock.json", "task-freezes", "skill-operations")
+        enabled = "freeze_sha256" in profile or profile.get("lifecycle") is True or any(
+            (project / ".agents" / name).exists() or (project / ".agents" / name).is_symlink()
+            for name in markers)
+        verified = {}
+        if enabled:
+            summary["status"] = "CHECK_REQUIRED"
+            if bool(args.runner_sha256) != bool(args.catalog_sha256):
+                raise ValueError("supply both approved digests together")
+            try:
+                with lifecycle.verified_runner(project, args.runner_sha256 or lifecycle.RUNNER_SHA,
+                                               args.catalog_sha256 or lifecycle.CATALOG_SHA) as run:
+                    verified = lifecycle.assess(project, profile, args.event, args.offline, run, summary, gaps)
+            except (FileNotFoundError, ValueError) as error:
+                if isinstance(error, FileNotFoundError) or "unverified deployment" in str(error):
+                    summary["actions"].append({"action": "deploy_runner"})
+                raise
+        with redirect_stdout(diagnostics):
+            check(profile, project, [p.resolve() for p in args.visible_skills], verified)
+        gaps.extend(line[4:] for line in diagnostics.getvalue().splitlines() if line.startswith("GAP "))
+        exit_code = 1 if gaps else 0
+    except (KeyError, TypeError, AttributeError, OSError, ValueError, subprocess.TimeoutExpired,
+            zipfile.BadZipFile) as error:
+        gaps.append(str(error))
+        exit_code = 2
+    if gaps:
+        summary["actions"] = [item for item in summary["actions"] if item["action"] in ("deploy_runner", "recover")]
+    if args.json:
+        print(json.dumps({"ready": exit_code == 0, "event": args.event, "gaps": gaps, "lifecycle": summary}))
+    else:
+        if not enabled:
+            print(diagnostics.getvalue(), end="")
+        for gap in gaps:
+            print("GAP", gap)
+        print("PASS" if exit_code == 0 else "FAIL", summary["status"], summary["cloud"]["status"],
+              " ".join(item["action"] for item in summary["actions"]))
+    return exit_code
 
 
 if __name__ == "__main__":
