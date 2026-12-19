@@ -427,6 +427,7 @@ def scan_comments(text):
     index = 0
     length = len(text)
     line = 1
+    col = 0
     line_has_code = False
     while index < length:
         char = text[index]
@@ -434,9 +435,11 @@ def scan_comments(text):
         if char == "/" and nxt == "/":
             stripped.append("  ")
             index += 2
+            col += 2
             while index < length and text[index] != "\n":
                 stripped.append(" ")
                 index += 1
+                col += 1
             continue
         if char == "/" and nxt == "*":
             start_line = line
@@ -447,49 +450,65 @@ def scan_comments(text):
             body = []
             stripped.append("  ")
             index += 2
+            col += 2
             while index < length:
                 if text[index] == "*" and index + 1 < length and text[index + 1] == "/":
                     stripped.append("  ")
                     index += 2
+                    col += 2
                     break
                 body.append(text[index])
                 stripped.append("\n" if text[index] == "\n" else " ")
                 if text[index] == "\n":
                     line += 1
+                    col = 0
                     line_has_code = False
+                else:
+                    col += 1
                 index += 1
             if doxygen:
-                blocks.append({"start": start_line, "end": line, "text": "".join(body),
-                               "trailing": trailing})
+                blocks.append({"start": start_line, "end": line, "end_col": col,
+                               "text": "".join(body), "trailing": trailing})
             continue
         if char in {'"', "'"}:
             quote = char
             stripped.append(char)
             line_has_code = True
             index += 1
+            col += 1
             while index < length:
                 stripped.append(text[index])
                 if text[index] == "\\" and index + 1 < length:
                     stripped.append(text[index + 1])
                     if text[index + 1] == "\n":
                         line += 1
+                        col = 0
                         line_has_code = False
+                    else:
+                        col += 2
                     index += 2
                     continue
                 if text[index] == quote:
                     index += 1
+                    col += 1
                     break
                 if text[index] == "\n":
                     line += 1
+                    col = 0
                     line_has_code = False
+                else:
+                    col += 1
                 index += 1
             continue
         stripped.append(char)
         if char == "\n":
             line += 1
+            col = 0
             line_has_code = False
-        elif char not in " \t\r":
-            line_has_code = True
+        else:
+            if char not in " \t\r":
+                line_has_code = True
+            col += 1
         index += 1
     return "".join(stripped), blocks
 
@@ -499,25 +518,32 @@ def tokenize(code):
     index = 0
     length = len(code)
     line = 1
+    col = 0
     while index < length:
         char = code[index]
         if char in " \t\r":
             index += 1
+            col += 1
             continue
         if char == "\n":
             line += 1
+            col = 0
             index += 1
             continue
         if char.isalpha() or char == "_":
             start = index
             start_line = line
+            start_col = col
             index += 1
+            col += 1
             while index < length and (code[index].isalnum() or code[index] == "_"):
                 index += 1
-            tokens.append(("ident", code[start:index], start_line))
+                col += 1
+            tokens.append(("ident", code[start:index], start_line, start_col))
             continue
-        tokens.append(("punct", char, line))
+        tokens.append(("punct", char, line, col))
         index += 1
+        col += 1
     return tokens
 
 
@@ -539,6 +565,50 @@ def _returns_void(tokens, name_at):
     return index >= 0 and tokens[index][1] == "void"
 
 
+def _skip_balanced(part, index, opener, closer):
+    depth = 0
+    while index < len(part):
+        value = part[index][1]
+        if value == opener:
+            depth += 1
+        elif value == closer:
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return len(part)
+
+
+def _outer_param_name(part):
+    name = None
+    grouped = False
+    depth = 0
+    index = 0
+    while index < len(part):
+        item = part[index]
+        value = item[1]
+        if value == "[":
+            index = _skip_balanced(part, index, "[", "]")
+            continue
+        if value == "(":
+            if name is not None or grouped:
+                index = _skip_balanced(part, index, "(", ")")
+                continue
+            depth += 1
+            index += 1
+            continue
+        if value == ")":
+            depth = max(0, depth - 1)
+            if depth == 0:
+                grouped = True
+            index += 1
+            continue
+        if item[0] == "ident" and value not in NOT_FUNCTIONS:
+            name = value
+        index += 1
+    return name
+
+
 def _param_names(tokens, open_at, close_at):
     inner = tokens[open_at + 1:close_at]
     if not inner or (len(inner) == 1 and inner[0][1] == "void"):
@@ -550,8 +620,7 @@ def _param_names(tokens, open_at, close_at):
     def take(part):
         if not part or part[-1][1] == "...":
             return
-        idents = [item[1] for item in part if item[0] == "ident" and item[1] not in NOT_FUNCTIONS]
-        names.append(idents[-1] if idents else None)
+        names.append(_outer_param_name(part))
 
     for item in inner:
         if item[1] in "([{":
@@ -586,7 +655,7 @@ def macro_generated_functions(code, macros, path):
     notes = []
     tokens = tokenize(code)
     brace = 0
-    for index, (kind, value, line) in enumerate(tokens):
+    for index, (kind, value, line, _col) in enumerate(tokens):
         if value == "{":
             brace += 1
         elif value == "}":
@@ -607,7 +676,7 @@ def function_definitions(code, blocks, path):
     index = 0
     brace = 0
     while index < len(tokens):
-        kind, value, line = tokens[index]
+        kind, value, line, _col = tokens[index]
         if value == "{":
             if brace == 0:
                 # Walk back across GNU attributes between ) and {.
@@ -629,16 +698,17 @@ def function_definitions(code, blocks, path):
                         # Pointer returns such as char *name(void) are ordinary definitions.
                         if not _func_ptr_declarator(tokens, name_at):
                             name = tokens[name_at][1]
-                            start_line = tokens[name_at][2]
+                            start_at = name_at
                             scan = name_at - 1
                             while scan >= 0 and tokens[scan][1] not in {";", "{", "}"}:
-                                start_line = tokens[scan][2]
+                                start_at = scan
                                 scan -= 1
                             definitions.append({
                                 "path": path,
                                 "name": name,
                                 "line": tokens[name_at][2],
-                                "start": start_line,
+                                "start": tokens[start_at][2],
+                                "start_col": tokens[start_at][3],
                             })
                         else:
                             unclear.append(
@@ -660,7 +730,7 @@ def function_declarations(code, path):
     index = 0
     brace = 0
     while index < len(tokens):
-        kind, value, line = tokens[index]
+        kind, value, line, _col = tokens[index]
         if value == "{":
             brace += 1
         elif value == "}":
@@ -682,33 +752,57 @@ def function_declarations(code, path):
                     after += 1
                 nxt = tokens[look][1] if look < len(tokens) else ""
                 if nxt != "(" and after < len(tokens) and tokens[after][1] == ";":
-                    start_line = tokens[index - 1][2]
+                    start_at = index - 1
                     scan = index - 2
                     while scan >= 0 and tokens[scan][1] not in {";", "{", "}"}:
-                        start_line = tokens[scan][2]
+                        start_at = scan
                         scan -= 1
                     declarations.append({"path": path, "name": name, "line": tokens[index - 1][2],
-                                         "start": start_line,
+                                         "start": tokens[start_at][2],
+                                         "start_col": tokens[start_at][3],
                                          "params": _param_names(tokens, index, look - 1),
                                          "void_return": _returns_void(tokens, name_at)})
         index += 1
     return declarations
 
 
-def leading_documentation(blocks, start_line, lines):
-    previous = [block for block in blocks
-                if block["end"] < start_line and not block.get("trailing")]
+def _line_text(lines, number):
+    if number < 1 or number > len(lines):
+        return ""
+    return lines[number - 1]
+
+
+def _gap_has_code(lines, end_line, end_col, start_line, start_col):
+    if end_line > start_line or (end_line == start_line and end_col > start_col):
+        return True
+    if end_line == start_line:
+        return bool(_line_text(lines, end_line)[end_col:start_col].strip())
+    if _line_text(lines, end_line)[end_col:].strip():
+        return True
+    for number in range(end_line + 1, start_line):
+        if _line_text(lines, number).strip():
+            return True
+    return bool(_line_text(lines, start_line)[:start_col].strip())
+
+
+def leading_documentation(blocks, start_line, start_col, lines):
+    previous = []
+    for block in blocks:
+        if block.get("trailing"):
+            continue
+        end_col = block.get("end_col", 0)
+        if block["end"] < start_line or (block["end"] == start_line and end_col <= start_col):
+            previous.append(block)
     if not previous:
         return None
     block = previous[-1]
-    for number in range(block["end"] + 1, start_line):
-        if number - 1 < len(lines) and lines[number - 1].strip():
-            return None
+    if _gap_has_code(lines, block["end"], block.get("end_col", 0), start_line, start_col):
+        return None
     return block
 
 
-def adjacent_documentation(blocks, start_line, lines):
-    block = leading_documentation(blocks, start_line, lines)
+def adjacent_documentation(blocks, start_line, start_col, lines):
+    block = leading_documentation(blocks, start_line, start_col, lines)
     if block is None:
         return False, "missing definition documentation"
     text = block["text"]
@@ -745,7 +839,7 @@ def scan_file(path, profile, macros=None):
     findings = []
     documented = 0
     for item in definitions:
-        ok, reason = adjacent_documentation(blocks, item["start"], lines)
+        ok, reason = adjacent_documentation(blocks, item["start"], item["start_col"], lines)
         item["documented"] = ok
         if ok:
             documented += 1
@@ -756,11 +850,11 @@ def scan_file(path, profile, macros=None):
         for item in function_declarations(code, path):
             if (item["name"], item["line"]) in defined:
                 continue
-            ok, reason = adjacent_documentation(blocks, item["start"], lines)
+            ok, reason = adjacent_documentation(blocks, item["start"], item["start_col"], lines)
             if not ok:
                 findings.append(f"{path}:{item['line']} {item['name']} DOC_PUBLIC: {reason}")
                 continue
-            block = leading_documentation(blocks, item["start"], lines)
+            block = leading_documentation(blocks, item["start"], item["start_col"], lines)
             for finding in declaration_contract(block["text"] if block else "", item):
                 findings.append(f"{path}:{item['line']} {item['name']} {finding}")
     extra = macro_generated_functions(code, macros if macros is not None else generating_macros(original), path)

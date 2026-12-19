@@ -238,6 +238,23 @@ static inline int measure_clamp(int n) { return n < 0 ? 0 : n; }
                           encoding="utf-8")
         self.check("docs", 1, "get_name DOC_DEF")
 
+        self.header.write_text(HEADER, encoding="utf-8")
+        source.write_text(source_file + "/** @brief Current state. */ static int state;\n"
+                          "static void reset(void) {}\n", encoding="utf-8")
+        self.check("docs", 1, "reset DOC_DEF")
+        source.write_text(source_file + "/** @brief Reset the module. */ static void reset(void) {}\n",
+                          encoding="utf-8")
+        self.check("docs", 0, "definitions=1")
+        self.header.write_text(header_file + "/** @brief Call function.\n"
+                               " * @param[in] cb The callback.\n */\n"
+                               "void invoke(void (*cb)(int sample));\n", encoding="utf-8")
+        source.write_text(source_file + "/** @brief Keep a documented helper. */\n"
+                          "static int helper(void) { return 0; }\n", encoding="utf-8")
+        self.check("docs", 0, "PASS")
+        self.header.write_text(header_file + "/** @brief Call function. */\n"
+                               "void invoke(void (*cb)(int sample));\n", encoding="utf-8")
+        self.check("docs", 1, "missing=['cb']")
+
     @unittest.skipUnless(shutil.which("clang-format"), "NOT RUN: clang-format unavailable")
     def test_format_scope_and_override_from_package(self):
         config = self.root / ".clang-format"
