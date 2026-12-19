@@ -169,9 +169,33 @@ void sample_limit_assume_valid(uint16_t sample_mv, uint16_t ceiling_mv, uint16_t
  */
 #include "style_sample.h"
 #include <stddef.h>
+/**
+ * @brief Limit a voltage on a path whose caller has already established the contract.
+ * @param[in] sample_mv Sample voltage in mV, range [0, 5000].
+ * @param[in] ceiling_mv Ceiling voltage in mV, range [0, 5000].
+ * @param[out] result_mv Receives min(sample_mv, ceiling_mv) in mV.
+ * @pre result_mv points to a live, aligned, writable uint16_t object and is not NULL.
+ * @pre Both input voltages are in [0, 5000]; caller guarantees exclusive output access.
+ * @note No blocking or shared state. ISR use still requires target timing validation.
+ * @note No error status is returned; invalid calls violate the contract and may cause undefined
+ * behavior.
+ */
 void sample_limit_assume_valid(uint16_t sample_mv, uint16_t ceiling_mv, uint16_t *result_mv) {
     *result_mv = (sample_mv > ceiling_mv) ? ceiling_mv : sample_mv;
 }
+/**
+ * @brief Limit a sampled voltage to a configured ceiling without allocating memory or accessing
+ * hardware.
+ * @param[in] sample_mv Sample voltage in mV, valid range [0, 5000].
+ * @param[in] ceiling_mv Ceiling voltage in mV, valid range [0, 5000].
+ * @param[out] result_mv Writable output in mV. NULL is rejected; output is unchanged on error.
+ * @retval SAMPLE_OK The output receives min(sample_mv, ceiling_mv).
+ * @retval SAMPLE_INVALID_ARG NULL output or a voltage outside [0, 5000].
+ * @note Non-NULL output must point to a live, aligned, writable uint16_t object; caller retains
+ * ownership.
+ * @note No shared state or blocking. ISR use requires target timing validation and exclusive output
+ * access.
+ */
 sample_status sample_limit_checked(uint16_t sample_mv, uint16_t ceiling_mv, uint16_t *result_mv) {
     if ((result_mv == NULL) || (sample_mv > 5000U) || (ceiling_mv > 5000U)) {
         return SAMPLE_INVALID_ARG;
@@ -191,10 +215,34 @@ sample_status sample_limit_checked(uint16_t sample_mv, uint16_t ceiling_mv, uint
  */
 #include "style_sample.h"
 #include <stddef.h>
+/**
+ * @brief Limit a voltage on a path whose caller has already established the contract.
+ * @param[in] sample_mv Sample voltage in mV, range [0, 5000].
+ * @param[in] ceiling_mv Ceiling voltage in mV, range [0, 5000].
+ * @param[out] result_mv Receives min(sample_mv, ceiling_mv) in mV.
+ * @pre result_mv points to a live, aligned, writable uint16_t object and is not NULL.
+ * @pre Both input voltages are in [0, 5000]; caller guarantees exclusive output access.
+ * @note No blocking or shared state. ISR use still requires target timing validation.
+ * @note No error status is returned; invalid calls violate the contract and may cause undefined
+ * behavior.
+ */
 void sample_limit_assume_valid(uint16_t sample_mv, uint16_t ceiling_mv, uint16_t *result_mv)
 {
     *result_mv = (sample_mv > ceiling_mv) ? ceiling_mv : sample_mv;
 }
+/**
+ * @brief Limit a sampled voltage to a configured ceiling without allocating memory or accessing
+ * hardware.
+ * @param[in] sample_mv Sample voltage in mV, valid range [0, 5000].
+ * @param[in] ceiling_mv Ceiling voltage in mV, valid range [0, 5000].
+ * @param[out] result_mv Writable output in mV. NULL is rejected; output is unchanged on error.
+ * @retval SAMPLE_OK The output receives min(sample_mv, ceiling_mv).
+ * @retval SAMPLE_INVALID_ARG NULL output or a voltage outside [0, 5000].
+ * @note Non-NULL output must point to a live, aligned, writable uint16_t object; caller retains
+ * ownership.
+ * @note No shared state or blocking. ISR use requires target timing validation and exclusive output
+ * access.
+ */
 sample_status sample_limit_checked(uint16_t sample_mv, uint16_t ceiling_mv, uint16_t *result_mv)
 {
     if ((result_mv == NULL) || (sample_mv > 5000U) || (ceiling_mv > 5000U))
