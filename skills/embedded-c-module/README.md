@@ -1,4 +1,4 @@
-# Embedded C Module · Draft / Preview 0.1.1
+# Embedded C Module · Draft / Preview 0.1.2
 
 [Skill 入口](SKILL.md) 提供新建与维护 C/H 模块的工作流。
 它附带 [规范](references/C_CODING_STANDARD.md)、[审查清单](references/REVIEW_CHECKLIST.md)、
@@ -57,7 +57,7 @@ python .agents/skills/embedded-c-module/scripts/check_quality.py format --root .
 
 两个模式都接受 `--tool` 指定可执行文件。输入和排除项可重复，按工程根解析，目录递归收集 C/H。指定维护范围时排除 HAL、CMSIS、SDK、CubeMX、依赖和构建产物。退出码 0 表示 PASS，1 表示 FAIL，2 表示 NOT RUN 或参数错误。报告列出文件、工具版本、命令和诊断。
 
-**文档。** 工具将选定文件的快照放在私有临时目录，通过 Doxygen 原生诊断及 XML 检查文件头、头文件公开声明、参数名及返回值。以 `EXTRACT_ALL` 获取未文档化对象；重要公开宏应放在公开头文件，选择私有头时先确认适用范围。用 `--doxyfile config/Doxyfile` 可导入 PREDEFINED、MACRO_EXPANSION、EXPAND_ONLY_PREDEF、EXPAND_AS_DEFINED 和 ENABLE_PREPROCESSING。其他设置不导入，输出位置和过滤器由检查器隔离；带 @INCLUDE 的配置需先提供展开的解析配置。按需要对各构建配置分别运行。预处理分支、复杂扩展、匿名类型、成员的物理意义、回调上下文及注释与实现的一致性需另行审查。例如“发送立即返回”的说明应和队列满时的等待路径一起交给代码审查。
+**文档。** 工具将选定文件的快照放在私有临时目录，通过 Doxygen 原生诊断及 XML 检查文件头、头文件公开声明、参数名及返回值，并独立扫描手写函数定义，要求定义处 Doxygen `@brief` 达到 100% 覆盖。诊断列出文件、行号、函数名、缺项以及定义总数/已覆盖/缺失/不明计数。扫描与 Doxygen 无法对应或预处理无法判定时视为覆盖不明并失败。以 `EXTRACT_ALL` 与 `EXTRACT_STATIC` 获取未文档化对象；重要公开宏应放在公开头文件，选择私有头时先确认适用范围。用 `--doxyfile config/Doxyfile` 可导入 PREDEFINED、MACRO_EXPANSION、EXPAND_ONLY_PREDEF、EXPAND_AS_DEFINED 和 ENABLE_PREPROCESSING。其他设置不导入，输出位置和过滤器由检查器隔离；带 @INCLUDE 的配置需先提供展开的解析配置。按需要对各构建配置分别运行。第三方与生成区用 `--exclude` 排除。复杂宏扩展、匿名类型、成员的物理意义、回调上下文及注释与实现的一致性需另行审查。例如“发送立即返回”的说明应和队列满时的等待路径一起交给代码审查。检查不改写源文件。
 
 **格式。** 每个文件须有工程内祖先目录上的有效配置。工具以文件实际位置调用 clang-format 查询有效样式，再执行 dry-run 和 Werror。按项目配置检查，项目约定由交付报告记录；源文件中的局部格式禁用标记、命名和模块前缀需人工核对。配置仅位于兄弟目录时报告 NOT RUN。所有检查均不改写 C/H 或项目 Doxyfile。
 
@@ -76,12 +76,12 @@ Checklist、待决项和修订说明分别在同一 standards 目录维护；ref
 轻量验证只检查包结构、frontmatter、链接、模板和副本一致性；不证明业务安全或 Doxygen 全部语义。
 修改后执行目标项目批准的编译、测试和 Doxygen，工具缺失报告 NOT RUN。
 
-## 已有项目从 0.1.0 升级
+## 已有项目升级
 
-向 Agent 提出：“请将本项目的 embedded-c-module 从 0.1.0 升级至 v3.1.0-rc.2 的 0.1.1 Preview。检查项目级安装位置、版本和本地修改，预览后升级。保留项目已有规则与设置，报告已安装、已发现、已调用和实际验证四项结果。”
+0.1.2 Preview 在 0.1.1 只读检查之上增加手写函数定义 100% 覆盖核算。升级时向 Agent 提出：“请将本项目的 embedded-c-module 升级至已核准的 0.1.2 Preview。检查项目级安装位置、版本和本地修改，预览后升级。保留项目已有规则与设置，报告已安装、已发现、已调用和实际验证四项结果。” 历史 0.1.0 → 0.1.1 路径仍按当时固定 Release 核对。
 
-1. Agent 从指定仓库的两个固定 Release 分别下载 packages.json 和对应 ZIP。核对 Tag、候选提交、包名、大小、SHA-256 和来源。安全检查 ZIP 的顶层目录、路径、类型、大小及重复条目后，在新建隔离目录解压。
-2. 读取目标 SKILL.md 的 metadata，逐路径比较当前安装与已验证旧包的完整目录和文件内容。遇到用户修改、额外文件、链接或来源不明即停止，列出差异。若安装与完整新版相同，报告已是 0.1.1。发现 .skill-dist 受管回执时走对应受管升级流程，勿手工覆盖或伪造回执。
+1. Agent 从指定仓库的固定 Release 或本仓库已核验打包下载 packages.json 和对应 ZIP。核对 Tag、候选提交、包名、大小、SHA-256 和来源。安全检查 ZIP 的顶层目录、路径、类型、大小及重复条目后，在新建隔离目录解压。
+2. 读取目标 SKILL.md 的 metadata，逐路径比较当前安装与已验证旧包的完整目录和文件内容。遇到用户修改、额外文件、链接或来源不明即停止，列出差异。若安装与完整新版相同，报告已是目标版本。发现 .skill-dist 受管回执时走对应受管升级流程，勿手工覆盖或伪造回执。
 3. 对普通 ZIP 安装，在同一文件系统准备完整新版目录，先将确认匹配的旧目录重命名为唯一备份，再将新版就位。中途失败恢复备份；核对版本、完整文件清单和许可证。回滚前同样确认新版目录未被用户改动，保留现场并恢复已核验旧目录。只操作本 Skill 的安装目录。
 4. 预览项目规则差异，按授权合并 assets/agents-c.md 到已有 AGENTS.md，并按手写 C/H 范围启用 assets/c-project.mdc。个人项目建议合并 assets/comments.settings.json 到项目设置，保留主题已有规则。以上均为独立的项目级操作。
 5. 在目标 Agent 当前或新会话检查发现和调用，使用已安装脚本在隔离样本上实测两个模式。后续手写 C/H 交付依照项目入口执行格式、文档、编译及测试。报告命令、范围和 PASS / FAIL / NOT RUN。
