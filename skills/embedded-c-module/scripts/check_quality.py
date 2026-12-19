@@ -14,6 +14,15 @@ class Incomplete(Exception):
     """A required input or capability is unavailable."""
 
 
+NOT_FUNCTIONS = {
+    "if", "for", "while", "switch", "return", "sizeof", "alignof", "typeof",
+    "_Alignof", "_Generic", "_Static_assert", "static_assert", "defined",
+    "void", "int", "char", "short", "long", "float", "double", "signed",
+    "unsigned", "struct", "union", "enum", "const", "volatile", "static",
+    "inline", "extern", "typedef", "register", "_Bool", "bool",
+}
+
+
 def sources(root, inputs, excludes):
     def local(value):
         path = (root / value).resolve()
@@ -156,9 +165,535 @@ def project_options(path):
     return "\n".join(options)
 
 
+def doxy_profile(options):
+    predefined = set()
+    preprocessing = True
+    expansion = False
+    for line in options.splitlines():
+        match = re.match(r"^\s*(\w+)\s*(\+?=)\s*(.*)$", line)
+        if not match:
+            continue
+        key, op, value = match.groups()
+        if key == "ENABLE_PREPROCESSING":
+            preprocessing = value.strip().upper() not in {"NO", "FALSE", "0"}
+        elif key == "MACRO_EXPANSION":
+            expansion = value.strip().upper() in {"YES", "TRUE", "1"}
+        elif key == "PREDEFINED":
+            if op == "=":
+                predefined.clear()
+            for item in value.split():
+                name = re.match(r"([A-Za-z_]\w*)", item)
+                if name:
+                    predefined.add(name[1])
+    return {"preprocessing": preprocessing, "expansion": expansion, "predefined": predefined}
+
+
+def _active_prefix(stack):
+    return all(frame["active"] for frame in stack)
+
+
+def _eval_if(expr, defined):
+    tokens = re.findall(r"&&|\|\||==|!=|<=|>=|defined|[A-Za-z_]\w*|0[xX][0-9A-Fa-f]+|\d+|[<>=!()]|\S",
+                        expr.strip())
+    index = 0
+
+    def peek():
+        return tokens[index] if index < len(tokens) else None
+
+    def take(expected=None):
+        nonlocal index
+        token = peek()
+        if token is None or (expected is not None and token != expected):
+            raise ValueError(f"unsupported #if expression: {expr}")
+        index += 1
+        return token
+
+    def parse_or():
+        value = parse_and()
+        while peek() == "||":
+            take("||")
+            rhs = parse_and()
+            value = value or rhs
+        return value
+
+    def parse_and():
+        value = parse_unary()
+        while peek() == "&&":
+            take("&&")
+            rhs = parse_unary()
+            value = value and rhs
+        return value
+
+    def parse_unary():
+        if peek() == "!":
+            take("!")
+            return not parse_unary()
+        return parse_primary()
+
+    def parse_primary():
+        token = peek()
+        if token == "(":
+            take("(")
+            value = parse_or()
+            take(")")
+            return value
+        if token == "defined":
+            take("defined")
+            if peek() == "(":
+                take("(")
+                name = take()
+                take(")")
+            else:
+                name = take()
+            if not re.fullmatch(r"[A-Za-z_]\w*", name or ""):
+                raise ValueError(f"unsupported #if expression: {expr}")
+            return name in defined
+        if token is None:
+            raise ValueError(f"unsupported #if expression: {expr}")
+        take()
+        if re.fullmatch(r"0[xX][0-9A-Fa-f]+|\d+", token):
+            return int(token, 0) != 0
+        if re.fullmatch(r"[A-Za-z_]\w*", token):
+            return token in defined
+        raise ValueError(f"unsupported #if expression: {expr}")
+
+    if not tokens:
+        raise ValueError("empty #if expression")
+    result = parse_or()
+    if peek() is not None:
+        raise ValueError(f"unsupported #if expression: {expr}")
+    return result
+
+
+def preprocess(text, profile, path):
+    if not profile["preprocessing"]:
+        return text, []
+    defined = set(profile["predefined"])
+    stack = []
+    output = []
+    unclear = []
+    index = 0
+    length = len(text)
+    line_start = True
+    in_line_comment = False
+    in_block_comment = False
+    in_string = None
+    while index < length:
+        char = text[index]
+        nxt = text[index + 1] if index + 1 < length else ""
+        if in_line_comment:
+            output.append(char if _active_prefix(stack) else ("\n" if char == "\n" else " "))
+            if char == "\n":
+                in_line_comment = False
+                line_start = True
+            index += 1
+            continue
+        if in_block_comment:
+            output.append(char if _active_prefix(stack) else ("\n" if char == "\n" else " "))
+            if char == "*" and nxt == "/":
+                output.append("/" if _active_prefix(stack) else " ")
+                index += 2
+                in_block_comment = False
+                line_start = False
+                continue
+            if char == "\n":
+                line_start = True
+            index += 1
+            continue
+        if in_string:
+            output.append(char if _active_prefix(stack) else ("\n" if char == "\n" else " "))
+            if char == "\\" and nxt:
+                output.append(nxt if _active_prefix(stack) else ("\n" if nxt == "\n" else " "))
+                index += 2
+                continue
+            if char == in_string:
+                in_string = None
+            if char == "\n":
+                line_start = True
+            index += 1
+            continue
+        if char == "/" and nxt == "/":
+            in_line_comment = True
+            output.append(char if _active_prefix(stack) else " ")
+            index += 1
+            line_start = False
+            continue
+        if char == "/" and nxt == "*":
+            in_block_comment = True
+            output.append(char if _active_prefix(stack) else " ")
+            index += 1
+            line_start = False
+            continue
+        if char in {'"', "'"}:
+            in_string = char
+            output.append(char if _active_prefix(stack) else " ")
+            index += 1
+            line_start = False
+            continue
+        if line_start and char in " \t":
+            output.append(char if _active_prefix(stack) else " ")
+            index += 1
+            continue
+        if line_start and char == "#":
+            end = index
+            while end < length:
+                if text[end] == "\\" and end + 1 < length and text[end + 1] == "\n":
+                    end += 2
+                    continue
+                if text[end] == "\n":
+                    break
+                end += 1
+            directive = text[index:end]
+            logical = directive.replace("\\\n", " ")
+            match = re.match(r"\s*#\s*(\w+)(.*)$", logical)
+            kind = match.group(1) if match else ""
+            rest = match.group(2).strip() if match else ""
+            active = _active_prefix(stack)
+            try:
+                if kind == "ifdef":
+                    stack.append({"parent": active, "active": active and rest.split()[0] in defined,
+                                  "seen": active and rest.split()[0] in defined, "branch": "if"})
+                elif kind == "ifndef":
+                    name = rest.split()[0] if rest.split() else ""
+                    taken = bool(name) and name not in defined
+                    stack.append({"parent": active, "active": active and taken, "seen": active and taken,
+                                  "branch": "if"})
+                elif kind == "if":
+                    taken = _eval_if(rest, defined) if active else False
+                    stack.append({"parent": active, "active": active and taken, "seen": active and taken,
+                                  "branch": "if"})
+                elif kind == "elif":
+                    if not stack:
+                        raise ValueError("unmatched #elif")
+                    frame = stack[-1]
+                    taken = (not frame["seen"]) and frame["parent"] and _eval_if(rest, defined)
+                    frame["active"] = taken
+                    frame["seen"] = frame["seen"] or taken
+                    frame["branch"] = "elif"
+                elif kind == "else":
+                    if not stack:
+                        raise ValueError("unmatched #else")
+                    frame = stack[-1]
+                    frame["active"] = frame["parent"] and not frame["seen"]
+                    frame["seen"] = True
+                    frame["branch"] = "else"
+                elif kind == "endif":
+                    if not stack:
+                        raise ValueError("unmatched #endif")
+                    stack.pop()
+                elif active and kind == "define":
+                    name = re.match(r"([A-Za-z_]\w*)", rest)
+                    if name:
+                        defined.add(name[1])
+                elif active and kind == "undef":
+                    name = re.match(r"([A-Za-z_]\w*)", rest)
+                    if name:
+                        defined.discard(name[1])
+            except (ValueError, IndexError) as error:
+                unclear.append(f"{path}:{text.count(chr(10), 0, index) + 1} DOC_COVERAGE: {error}")
+                # Fail closed: keep remaining text visible so later mismatches stay visible.
+            blank = "".join("\n" if item == "\n" else " " for item in directive)
+            output.append(blank if directive.endswith("\n") or end == length else blank)
+            if end < length and text[end] == "\n":
+                output.append("\n")
+                end += 1
+            index = end
+            line_start = True
+            continue
+        output.append(char if _active_prefix(stack) else ("\n" if char == "\n" else " "))
+        line_start = char == "\n"
+        index += 1
+    if stack:
+        unclear.append(f"{path}:1 DOC_COVERAGE: unterminated conditional compilation")
+    return "".join(output), unclear
+
+
+def scan_comments(text):
+    blocks = []
+    stripped = []
+    index = 0
+    length = len(text)
+    line = 1
+    while index < length:
+        char = text[index]
+        nxt = text[index + 1] if index + 1 < length else ""
+        if char == "/" and nxt == "/":
+            stripped.append("  ")
+            index += 2
+            while index < length and text[index] != "\n":
+                stripped.append(" ")
+                index += 1
+            continue
+        if char == "/" and nxt == "*":
+            start_line = line
+            doxygen = index + 2 < length and text[index + 2] == "*" and (
+                index + 3 >= length or text[index + 3] != "/")
+            body = []
+            stripped.append("  ")
+            index += 2
+            while index < length:
+                if text[index] == "*" and index + 1 < length and text[index + 1] == "/":
+                    stripped.append("  ")
+                    index += 2
+                    break
+                body.append(text[index])
+                stripped.append("\n" if text[index] == "\n" else " ")
+                if text[index] == "\n":
+                    line += 1
+                index += 1
+            if doxygen:
+                blocks.append({"start": start_line, "end": line, "text": "".join(body)})
+            continue
+        if char in {'"', "'"}:
+            quote = char
+            stripped.append(char)
+            index += 1
+            while index < length:
+                stripped.append(text[index])
+                if text[index] == "\\" and index + 1 < length:
+                    stripped.append(text[index + 1])
+                    if text[index + 1] == "\n":
+                        line += 1
+                    index += 2
+                    continue
+                if text[index] == quote:
+                    index += 1
+                    break
+                if text[index] == "\n":
+                    line += 1
+                index += 1
+            continue
+        stripped.append(char)
+        if char == "\n":
+            line += 1
+        index += 1
+    return "".join(stripped), blocks
+
+
+def tokenize(code):
+    tokens = []
+    index = 0
+    length = len(code)
+    line = 1
+    while index < length:
+        char = code[index]
+        if char in " \t\r":
+            index += 1
+            continue
+        if char == "\n":
+            line += 1
+            index += 1
+            continue
+        if char.isalpha() or char == "_":
+            start = index
+            start_line = line
+            index += 1
+            while index < length and (code[index].isalnum() or code[index] == "_"):
+                index += 1
+            tokens.append(("ident", code[start:index], start_line))
+            continue
+        tokens.append(("punct", char, line))
+        index += 1
+    return tokens
+
+
+def function_definitions(code, blocks, path):
+    tokens = tokenize(code)
+    definitions = []
+    unclear = []
+    index = 0
+    brace = 0
+    while index < len(tokens):
+        kind, value, line = tokens[index]
+        if value == "{":
+            if brace == 0:
+                # Walk back across GNU attributes between ) and {.
+                look = index - 1
+                while look >= 0 and tokens[look][1] not in {")", ";", "{", "}"}:
+                    look -= 1
+                if look >= 0 and tokens[look][1] == ")":
+                    depth = 1
+                    open_at = look - 1
+                    while open_at >= 0 and depth:
+                        if tokens[open_at][1] == ")":
+                            depth += 1
+                        elif tokens[open_at][1] == "(":
+                            depth -= 1
+                        open_at -= 1
+                    open_at += 1
+                    name_at = open_at - 1
+                    if name_at >= 0 and tokens[name_at][0] == "ident" and tokens[name_at][1] not in NOT_FUNCTIONS:
+                        # Reject function-pointer declarators: type (*name)(args) {
+                        if not (name_at >= 1 and tokens[name_at - 1][1] == "*"):
+                            name = tokens[name_at][1]
+                            start_line = tokens[name_at][2]
+                            scan = name_at - 1
+                            while scan >= 0 and tokens[scan][1] not in {";", "{", "}"}:
+                                start_line = tokens[scan][2]
+                                scan -= 1
+                            definitions.append({
+                                "path": path,
+                                "name": name,
+                                "line": tokens[name_at][2],
+                                "start": start_line,
+                            })
+                        else:
+                            unclear.append(
+                                f"{path}:{line} DOC_COVERAGE: function pointer definition cannot be classified")
+                    elif look >= 0:
+                        unclear.append(f"{path}:{line} DOC_COVERAGE: unrecognized definition syntax")
+            brace += 1
+        elif value == "}":
+            brace = max(0, brace - 1)
+        index += 1
+    if brace:
+        unclear.append(f"{path}:1 DOC_COVERAGE: unbalanced braces after preprocessing")
+    return definitions, unclear
+
+
+def function_declarations(code, path):
+    tokens = tokenize(code)
+    declarations = []
+    index = 0
+    brace = 0
+    while index < len(tokens):
+        kind, value, line = tokens[index]
+        if value == "{":
+            brace += 1
+        elif value == "}":
+            brace = max(0, brace - 1)
+        elif brace == 0 and value == "(" and index > 0 and tokens[index - 1][0] == "ident":
+            name = tokens[index - 1][1]
+            if name not in NOT_FUNCTIONS and not (index > 1 and tokens[index - 2][1] == "*"):
+                depth = 1
+                look = index + 1
+                while look < len(tokens) and depth:
+                    if tokens[look][1] == "(":
+                        depth += 1
+                    elif tokens[look][1] == ")":
+                        depth -= 1
+                    look += 1
+                after = look
+                while after < len(tokens) and tokens[after][1] not in {";", "{"}:
+                    after += 1
+                nxt = tokens[look][1] if look < len(tokens) else ""
+                if nxt == "(":
+                    continue
+                if after < len(tokens) and tokens[after][1] == ";":
+                    start_line = tokens[index - 1][2]
+                    scan = index - 2
+                    while scan >= 0 and tokens[scan][1] not in {";", "{", "}"}:
+                        start_line = tokens[scan][2]
+                        scan -= 1
+                    declarations.append({"path": path, "name": name, "line": tokens[index - 1][2],
+                                         "start": start_line})
+        index += 1
+    return declarations
+
+
+def adjacent_documentation(blocks, start_line, lines):
+    previous = [block for block in blocks if block["end"] < start_line]
+    if not previous:
+        return False, "missing definition documentation"
+    block = previous[-1]
+    for number in range(block["end"] + 1, start_line):
+        if number - 1 < len(lines) and lines[number - 1].strip():
+            return False, "missing definition documentation"
+    text = block["text"]
+    if re.search(r"(?:^|\s)@file\b", text):
+        return False, "file header cannot document a function definition"
+    if not re.search(r"(?:^|\s)@brief[ \t]+\S", text):
+        return False, "missing @brief"
+    return True, ""
+
+
+def scan_file(path, profile):
+    original = path.read_text(encoding="utf-8-sig")
+    processed, unclear = preprocess(original, profile, path)
+    code, blocks = scan_comments(processed)
+    definitions, syntax = function_definitions(code, blocks, path)
+    lines = processed.splitlines()
+    findings = []
+    documented = 0
+    for item in definitions:
+        ok, reason = adjacent_documentation(blocks, item["start"], lines)
+        item["documented"] = ok
+        if ok:
+            documented += 1
+        else:
+            findings.append(f"{path}:{item['line']} {item['name']} DOC_DEF: {reason}")
+    if path.suffix.lower() == ".h":
+        defined = {(item["name"], item["line"]) for item in definitions}
+        for item in function_declarations(code, path):
+            if (item["name"], item["line"]) in defined:
+                continue
+            ok, reason = adjacent_documentation(blocks, item["start"], lines)
+            if not ok:
+                findings.append(f"{path}:{item['line']} {item['name']} DOC_PUBLIC: {reason}")
+    return definitions, findings, unclear + syntax, documented
+
+
+def xml_definitions(xml_dir, work, originals):
+    found = []
+    index = xml_dir / "index.xml"
+    for item in ET.parse(index).findall("compound"):
+        compound = ET.parse(xml_dir / (item.get("refid") + ".xml")).find("compounddef")
+        for node in compound.findall("sectiondef/memberdef"):
+            if node.get("kind") != "function":
+                continue
+            loc = node.find("location")
+            if loc is None:
+                continue
+            body = loc.get("bodyfile")
+            start = loc.get("bodystart")
+            if not body or not start or start == "-1":
+                continue
+            location = originals.get((work / loc.get("file", "")).resolve())
+            body_path = originals.get((work / body).resolve())
+            if location is None or body_path is None or location != body_path:
+                continue
+            found.append({
+                "path": location,
+                "name": node.findtext("name"),
+                "line": int(loc.get("line") or start),
+                "start": int(start),
+            })
+    return found
+
+
+def match_coverage(scanned, extracted, path_errors):
+    errors = list(path_errors)
+    used = set()
+    unclear = 0
+    for item in scanned:
+        candidates = [entry for i, entry in enumerate(extracted)
+                      if i not in used and entry["path"] == item["path"] and entry["name"] == item["name"]
+                      and (entry["start"] in {item["start"], item["line"]}
+                           or item["line"] in range(entry["start"], entry["start"] + 8))]
+        if len(candidates) != 1:
+            unclear += 1
+            errors.append(
+                f"{item['path']}:{item['line']} {item['name']} DOC_COVERAGE: "
+                f"scanner/Doxygen definition mismatch")
+            continue
+        used.add(extracted.index(candidates[0]))
+    extras = [entry for i, entry in enumerate(extracted) if i not in used]
+    for entry in extras:
+        unclear += 1
+        errors.append(
+            f"{entry['path']}:{entry['line']} {entry['name']} DOC_COVERAGE: "
+            f"Doxygen definition was not independently scanned")
+    return errors, unclear
+
+
 def documentation(tool, root, files, doxyfile):
     options = project_options(doxyfile)
+    profile = doxy_profile(options)
     errors = []
+    scanned = []
+    missing = 0
+    documented = 0
+    unclear_notes = []
     with tempfile.TemporaryDirectory(prefix="embedded-c-doc-") as tmp:
         work = Path(tmp).resolve()
         scope = work / "src"
@@ -170,6 +705,12 @@ def documentation(tool, root, files, doxyfile):
             originals[copy] = path
             if not file_header(copy):
                 errors.append(f"{path}:1 DOC_FILE: missing leading @file/@brief block")
+            definitions, findings, unclear, covered = scan_file(path, profile)
+            scanned.extend(definitions)
+            errors.extend(findings)
+            unclear_notes.extend(unclear)
+            documented += covered
+            missing += len(definitions) - covered
         cfg = work / "Doxyfile"
         cfg.write_text(options + """
 INPUT = src
@@ -183,7 +724,7 @@ GENERATE_LATEX = NO
 GENERATE_XML = YES
 XML_PROGRAMLISTING = NO
 EXTRACT_ALL = YES
-EXTRACT_STATIC = NO
+EXTRACT_STATIC = YES
 OPTIMIZE_OUTPUT_FOR_C = YES
 SEARCH_INCLUDES = NO
 WARNINGS = YES
@@ -230,8 +771,19 @@ QUIET = YES
                 for finding in findings:
                     name = node.findtext("name") or node.findtext("compoundname")
                     errors.append(f"{path}:{loc.get('line', 1)} {name} {finding}")
-        if missing := set(files) - seen:
-            errors.append(f"DOC_SCOPE: missing XML file entries: {sorted(map(str, missing))}")
+        if missing_files := set(files) - seen:
+            errors.append(f"DOC_SCOPE: missing XML file entries: {sorted(map(str, missing_files))}")
+        extracted = xml_definitions(xml, work, originals)
+        if profile["expansion"]:
+            unclear_notes.append("DOC_COVERAGE: MACRO_EXPANSION makes independent definition coverage unclear")
+        errors.extend(unclear_notes)
+        matched, unclear = match_coverage(scanned, extracted, [])
+        errors.extend(matched)
+        unclear_total = unclear + len(unclear_notes)
+        print("coverage definitions=%d documented=%d missing=%d unclear=%d" % (
+            len(scanned), documented, missing, unclear_total))
+        if unclear_total and not any("DOC_COVERAGE" in item for item in errors):
+            errors.append("DOC_COVERAGE: function definition coverage is unclear")
     return errors
 
 
