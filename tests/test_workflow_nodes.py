@@ -295,6 +295,94 @@ class WorkflowNodeTests(unittest.TestCase):
         }
         self.run_validator(VALIDATOR, contract, reused, previous)
 
+    def test_reuse_identity_covers_reassessment_cases(self):
+        repo, baseline = self.start_repo()
+        first = self.commit_file(repo, "app.py", "print(3)\n", "feat(app): print 3")
+        second = self.commit_file(repo, "app.py", "print(3) # output\n", "docs(app): annotate output")
+        third = self.commit_file(repo, "app.py", "print(4) # output\n", "feat(app): print 4")
+        contract = self.multi_contract()
+        state_a = self.progressing_state(baseline, first, "N02")
+        move(state_a, "IMPLEMENTING")
+        move(state_a, "FUNCTION_VALIDATION")
+        state_a["commits"] = [{"sha": first, "node_id": "N02", "verification": "PASS"}]
+        state_a["verification"][0].update(result="PASS", evidence="printed 3", revision=first)
+        with self.subTest(case="direct-pass"):
+            self.run_validator(VALIDATOR, contract, state_a)
+
+        state_b = deepcopy(state_a)
+        state_b["candidate"] = second
+        state_b["commits"].append({"sha": second, "node_id": "N02", "verification": "PASS"})
+        state_b["verification"][0]["reuse"] = {
+            "from_revision": first, "candidate": second,
+            "basis": "A to B comment only; tested sources unchanged"
+        }
+        with self.subTest(case="explicit-a-to-b"):
+            self.run_validator(VALIDATOR, contract, state_b, state_a)
+
+        for label_name, target in (("missing", None), ("empty", ""), ("invalid", "HEAD")):
+            broken = deepcopy(state_b)
+            if target is None:
+                broken["verification"][0]["reuse"].pop("candidate")
+            else:
+                broken["verification"][0]["reuse"]["candidate"] = target
+            with self.subTest(case="missing-empty-or-invalid-target", target=label_name):
+                output = self.run_validator(VALIDATOR, contract, broken, state_a, code=1)
+                self.assertIn("incomplete evidence reuse", output)
+
+        stale_target = deepcopy(state_b)
+        stale_target["candidate"] = third
+        stale_target["commits"].append({"sha": third, "node_id": "N02", "verification": "NOT RUN"})
+        with self.subTest(case="target-b-mismatches-d"):
+            output = self.run_validator(VALIDATOR, contract, stale_target, state_b, code=1)
+            self.assertIn("reuse candidate mismatch", output)
+
+        carried = deepcopy(state_b)
+        carried["candidate"] = third
+        carried["commits"].append({"sha": third, "node_id": "N02", "verification": "NOT RUN"})
+        carried["verification"][0]["reuse"].pop("candidate")
+        with self.subTest(case="unconfirmed-b-to-d-old-reuse"):
+            output = self.run_validator(VALIDATOR, contract, carried, state_b, code=1)
+            self.assertTrue("incomplete evidence reuse" in output or "stale verification" in output, output)
+
+        verified_d = deepcopy(state_b)
+        verified_d["candidate"] = third
+        verified_d["commits"].append({"sha": third, "node_id": "N02", "verification": "PASS"})
+        verified_d["verification"][0].pop("reuse")
+        verified_d["verification"][0].update(result="PASS", evidence="printed 4", revision=third)
+        with self.subTest(case="d-new-validation"):
+            self.run_validator(VALIDATOR, contract, verified_d, state_b)
+
+        with self.subTest(case="rc4-compatibility"):
+            rc4_contract, rc4_state = self.rc4_planned_records()
+            self.run_validator(VALIDATOR, rc4_contract, rc4_state)
+            handover = load(ROOT / "examples/workflow/handover.json")
+            example = deepcopy(rc4_contract)
+            example["authorization"].update(reference="fixture owner OK", allowed=["implementation and test"])
+            self.run_validator(VALIDATOR, example, handover)
+            direct_only = deepcopy(state_a)
+            self.assertNotIn("reuse", direct_only["verification"][0])
+            self.run_validator(VALIDATOR, contract, direct_only)
+
+        m02_16 = deepcopy(state_a)
+        previous = deepcopy(state_a)
+        m02_16["candidate"] = third
+        m02_16["commits"].append({"sha": third, "node_id": "N02", "verification": "NOT RUN"})
+        with self.subTest(case="original-m02-16"):
+            output = self.run_validator(VALIDATOR, contract, m02_16, previous, code=1)
+            self.assertIn("stale verification", output)
+
+        source_mismatch = deepcopy(state_b)
+        source_mismatch["verification"][0]["reuse"]["from_revision"] = second
+        with self.subTest(case="source-mismatch"):
+            output = self.run_validator(VALIDATOR, contract, source_mismatch, state_a, code=1)
+            self.assertTrue("recorded verification revision" in output or "prior revision" in output, output)
+
+        missing_basis = deepcopy(state_b)
+        missing_basis["verification"][0]["reuse"]["basis"] = ""
+        with self.subTest(case="missing-basis"):
+            output = self.run_validator(VALIDATOR, contract, missing_basis, state_a, code=1)
+            self.assertIn("incomplete evidence reuse", output)
+
     def test_r0_closes_without_independent_review(self):
         repo, baseline = self.start_repo()
         sha = self.commit_file(repo, "app.py", "print(3)\n", "feat(app): host verified")

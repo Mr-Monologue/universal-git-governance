@@ -227,12 +227,16 @@ def reuse_ok(item, candidate, previous_revision=None):
     if reuse in (None, {}):
         return False
     require(isinstance(reuse, dict), "invalid evidence reuse")
-    require(label(reuse.get("basis")) and git_revision(reuse.get("from_revision"))
-            and git_revision(reuse.get("candidate") or candidate), "incomplete evidence reuse")
-    target = reuse.get("candidate") or candidate
+    source = reuse.get("from_revision")
+    target = reuse.get("candidate")
+    require(label(reuse.get("basis")) and git_revision(source) and git_revision(target),
+            "incomplete evidence reuse")
     require(target == candidate, "reuse candidate mismatch")
+    recorded = item.get("revision")
+    if git_revision(recorded or ""):
+        require(source == recorded, "reuse does not cite the recorded verification revision")
     if previous_revision:
-        require(reuse["from_revision"] == previous_revision, "reuse does not cite the prior revision")
+        require(source == previous_revision, "reuse does not cite the prior revision")
     return True
 
 
