@@ -78,11 +78,12 @@ class QualityTests(unittest.TestCase):
         self.header.write_text(HEADER, encoding="utf-8")
         (self.root / "measure.c").write_text(SOURCE, encoding="utf-8")
 
-    def check(self, mode, code, message, *args):
+    def check(self, mode, code, message, *args, timeout=None):
         before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         result = subprocess.run([sys.executable, "-I", "-S", "-B", self.script, mode,
                                  "--root", self.root, "--input", ".", *args],
-                                cwd=self.root, capture_output=True, encoding="utf-8", errors="replace")
+                                cwd=self.root, capture_output=True, encoding="utf-8", errors="replace",
+                                timeout=timeout)
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         self.assertIn(message, result.stdout)
         self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
@@ -167,6 +168,75 @@ static inline int measure_clamp(int n) { return n < 0 ? 0 : n; }
         self.header.write_text(header.replace("/** @brief Clamp a non-negative count.\n * @param[in] n Sample count.\n * @return Clamped count.\n */\n", ""),
                                encoding="utf-8")
         self.check("docs", 1, "measure_clamp", "--exclude", "generated", "--exclude", "vendor")
+
+    @unittest.skipUnless(shutil.which("doxygen"), "NOT RUN: Doxygen unavailable")
+    def test_r2_definition_binding_and_coverage(self):
+        source = self.root / "measure.c"
+        header_file = "/** @file measure.h\n * @brief Sample interface.\n */\n"
+        source_file = "/** @file measure.c\n * @brief Private calculations.\n */\n"
+
+        source.write_text(source_file + "static int state; /**< @brief Current state. */\n"
+                          "static void reset(void) {}\n", encoding="utf-8")
+        self.check("docs", 1, "reset DOC_DEF")
+        source.write_text(source_file + "/** @brief Enable flag. */\n#define FLAG 1\n"
+                          "static void reset(void) {}\n", encoding="utf-8")
+        self.check("docs", 1, "reset DOC_DEF")
+        source.write_text(source_file + "#define FLAG 1 /**< @brief Enable flag. */\n"
+                          "static void reset(void) {}\n", encoding="utf-8")
+        self.check("docs", 1, "reset DOC_DEF")
+
+        self.header.write_text(header_file + "/** @brief Read. */\nint read_value(int x);\n",
+                               encoding="utf-8")
+        source.write_text(source_file + "#include \"measure.h\"\n"
+                          "/** @brief Read one value.\n * @param[in] x Input.\n * @return The value.\n */\n"
+                          "int read_value(int x) { return x; }\n", encoding="utf-8")
+        self.check("docs", 1, "DOC_PARAM")
+        self.header.write_text(header_file + "/** @brief Read.\n * @param[in] x Input.\n"
+                               " * @return The value.\n */\nint read_value(int x);\n", encoding="utf-8")
+        source.write_text(source_file + "#include \"measure.h\"\n"
+                          "/** @brief Read one value. */\nint read_value(int x) { return x; }\n",
+                          encoding="utf-8")
+        self.check("docs", 0, "PASS")
+
+        self.header.write_text(header_file + "/** @brief Status. */\ntypedef int status_t;\n"
+                               "/** @brief Callback.\n * @param[in] x Sample.\n * @return Status.\n */\n"
+                               "typedef status_t (*callback_t)(int x);\n", encoding="utf-8")
+        source.write_text(source_file + "/** @brief Keep a documented helper. */\n"
+                          "static int helper(void) { return 0; }\n", encoding="utf-8")
+        self.check("docs", 0, "PASS", timeout=3)
+        self.header.write_text(header_file + "/** @brief Consume a borrowed sample.\n"
+                               " * @param[in] sample Borrowed sample.\n */\n"
+                               "typedef void (*measure_callback)(int sample);\n", encoding="utf-8")
+        source.write_text(source_file + "/** @brief Run the callback. */\n"
+                          "static void invoke(\n    void (*cb)(int),\n    int sample)\n{\n"
+                          "    cb(sample);\n}\n", encoding="utf-8")
+        self.check("docs", 0, "definitions=1", timeout=3)
+
+        branch = (source_file + "#if !ENABLE\nstatic void reset(void) {}\n#else\n"
+                  "/** @brief Reset the module. */\nstatic void reset(void) {}\n#endif\n")
+        source.write_text(branch, encoding="utf-8")
+        cfg = self.root / "Doxyfile"
+        cfg.write_text("PREDEFINED = ENABLE=0\n", encoding="utf-8")
+        self.check("docs", 1, "reset DOC_DEF", "--doxyfile", "Doxyfile")
+        source.write_text(source_file + "#define ENABLE 0\n#if !ENABLE\nstatic void reset(void) {}\n#else\n"
+                          "/** @brief Reset the module. */\nstatic void reset(void) {}\n#endif\n",
+                          encoding="utf-8")
+        self.check("docs", 1, "reset DOC_DEF")
+        source.write_text(source_file + "#define ENABLE 0\n#ifdef ENABLE\n"
+                          "/** @brief Reset the module. */\nstatic void reset(void) {}\n#endif\n",
+                          encoding="utf-8")
+        self.check("docs", 0, "PASS")
+
+        source.write_text(source_file + "#define HANDLER(n) static void n(void) {}\nHANDLER(reset)\n",
+                          encoding="utf-8")
+        self.check("docs", 1, "DOC_COVERAGE")
+
+        source.write_text(source_file + "/** @brief Return the module name. */\n"
+                          "static const char *get_name(void) { return \"abc\"; }\n", encoding="utf-8")
+        self.check("docs", 0, "definitions=1")
+        source.write_text(source_file + "static const char *get_name(void) { return \"abc\"; }\n",
+                          encoding="utf-8")
+        self.check("docs", 1, "get_name DOC_DEF")
 
     @unittest.skipUnless(shutil.which("clang-format"), "NOT RUN: clang-format unavailable")
     def test_format_scope_and_override_from_package(self):

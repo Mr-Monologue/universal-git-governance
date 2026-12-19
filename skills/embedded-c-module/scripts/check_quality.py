@@ -165,8 +165,15 @@ def project_options(path):
     return "\n".join(options)
 
 
+def _macro_value(text):
+    token = (text or "").strip()
+    if re.fullmatch(r"[+-]?(?:0[xX][0-9A-Fa-f]+|\d+)[uUlL]*", token):
+        return int(re.sub(r"[uUlL]+$", "", token), 0)
+    return None
+
+
 def doxy_profile(options):
-    predefined = set()
+    predefined = {}
     preprocessing = True
     expansion = False
     for line in options.splitlines():
@@ -182,9 +189,9 @@ def doxy_profile(options):
             if op == "=":
                 predefined.clear()
             for item in value.split():
-                name = re.match(r"([A-Za-z_]\w*)", item)
-                if name:
-                    predefined.add(name[1])
+                parsed = re.match(r"([A-Za-z_]\w*)(?:=(.*))?$", item)
+                if parsed:
+                    predefined[parsed[1]] = 1 if parsed[2] is None else _macro_value(parsed[2])
     return {"preprocessing": preprocessing, "expansion": expansion, "predefined": predefined}
 
 
@@ -254,7 +261,9 @@ def _eval_if(expr, defined):
         if re.fullmatch(r"0[xX][0-9A-Fa-f]+|\d+", token):
             return int(token, 0) != 0
         if re.fullmatch(r"[A-Za-z_]\w*", token):
-            return token in defined
+            if token not in defined or defined[token] is None:
+                raise ValueError(f"unsupported #if expression: {expr}")
+            return defined[token] != 0
         raise ValueError(f"unsupported #if expression: {expr}")
 
     if not tokens:
@@ -268,7 +277,7 @@ def _eval_if(expr, defined):
 def preprocess(text, profile, path):
     if not profile["preprocessing"]:
         return text, []
-    defined = set(profile["predefined"])
+    defined = dict(profile["predefined"])
     stack = []
     output = []
     unclear = []
@@ -382,13 +391,17 @@ def preprocess(text, profile, path):
                         raise ValueError("unmatched #endif")
                     stack.pop()
                 elif active and kind == "define":
-                    name = re.match(r"([A-Za-z_]\w*)", rest)
-                    if name:
-                        defined.add(name[1])
+                    parsed = re.match(r"([A-Za-z_]\w*)(\()?", rest)
+                    if parsed:
+                        body = rest[parsed.end():]
+                        body = re.sub(r"/\*.*?\*/", " ", body)
+                        body = body.split("//")[0]
+                        defined[parsed[1]] = None if parsed[2] else (
+                            1 if not body.strip() else _macro_value(body))
                 elif active and kind == "undef":
                     name = re.match(r"([A-Za-z_]\w*)", rest)
                     if name:
-                        defined.discard(name[1])
+                        defined.pop(name[1], None)
             except (ValueError, IndexError) as error:
                 unclear.append(f"{path}:{text.count(chr(10), 0, index) + 1} DOC_COVERAGE: {error}")
                 # Fail closed: keep remaining text visible so later mismatches stay visible.
@@ -414,6 +427,7 @@ def scan_comments(text):
     index = 0
     length = len(text)
     line = 1
+    line_has_code = False
     while index < length:
         char = text[index]
         nxt = text[index + 1] if index + 1 < length else ""
@@ -428,6 +442,8 @@ def scan_comments(text):
             start_line = line
             doxygen = index + 2 < length and text[index + 2] == "*" and (
                 index + 3 >= length or text[index + 3] != "/")
+            trailing = line_has_code or (
+                doxygen and index + 3 < length and text[index + 3] == "<")
             body = []
             stripped.append("  ")
             index += 2
@@ -440,13 +456,16 @@ def scan_comments(text):
                 stripped.append("\n" if text[index] == "\n" else " ")
                 if text[index] == "\n":
                     line += 1
+                    line_has_code = False
                 index += 1
             if doxygen:
-                blocks.append({"start": start_line, "end": line, "text": "".join(body)})
+                blocks.append({"start": start_line, "end": line, "text": "".join(body),
+                               "trailing": trailing})
             continue
         if char in {'"', "'"}:
             quote = char
             stripped.append(char)
+            line_has_code = True
             index += 1
             while index < length:
                 stripped.append(text[index])
@@ -454,6 +473,7 @@ def scan_comments(text):
                     stripped.append(text[index + 1])
                     if text[index + 1] == "\n":
                         line += 1
+                        line_has_code = False
                     index += 2
                     continue
                 if text[index] == quote:
@@ -461,11 +481,15 @@ def scan_comments(text):
                     break
                 if text[index] == "\n":
                     line += 1
+                    line_has_code = False
                 index += 1
             continue
         stripped.append(char)
         if char == "\n":
             line += 1
+            line_has_code = False
+        elif char not in " \t\r":
+            line_has_code = True
         index += 1
     return "".join(stripped), blocks
 
@@ -497,6 +521,85 @@ def tokenize(code):
     return tokens
 
 
+def _func_ptr_declarator(tokens, name_at):
+    index = name_at - 1
+    stars = 0
+    while index >= 0 and tokens[index][1] == "*":
+        stars += 1
+        index -= 1
+    return stars > 0 and index >= 0 and tokens[index][1] == "("
+
+
+def _returns_void(tokens, name_at):
+    index = name_at - 1
+    while index >= 0 and tokens[index][1] == "*":
+        return False
+    while index >= 0 and tokens[index][1] in {"const", "volatile", "static", "inline", "extern"}:
+        index -= 1
+    return index >= 0 and tokens[index][1] == "void"
+
+
+def _param_names(tokens, open_at, close_at):
+    inner = tokens[open_at + 1:close_at]
+    if not inner or (len(inner) == 1 and inner[0][1] == "void"):
+        return []
+    names = []
+    current = []
+    depth = 0
+
+    def take(part):
+        if not part or part[-1][1] == "...":
+            return
+        idents = [item[1] for item in part if item[0] == "ident" and item[1] not in NOT_FUNCTIONS]
+        names.append(idents[-1] if idents else None)
+
+    for item in inner:
+        if item[1] in "([{":
+            depth += 1
+        elif item[1] in ")]}":
+            depth -= 1
+        if item[1] == "," and depth == 0:
+            take(current)
+            current = []
+        else:
+            current.append(item)
+    take(current)
+    return names
+
+
+def generating_macros(text):
+    macros = {}
+    logical = text.replace("\\\n", " ")
+    for raw in logical.splitlines():
+        match = re.match(r"\s*#\s*define\s+([A-Za-z_]\w*)(\()?", raw)
+        if not match:
+            continue
+        body = raw[match.end():]
+        if re.search(r"\)\s*\{", body):
+            macros[match[1]] = bool(match[2])
+    return macros
+
+
+def macro_generated_functions(code, macros, path):
+    if not macros:
+        return []
+    notes = []
+    tokens = tokenize(code)
+    brace = 0
+    for index, (kind, value, line) in enumerate(tokens):
+        if value == "{":
+            brace += 1
+        elif value == "}":
+            brace = max(0, brace - 1)
+        elif brace == 0 and kind == "ident" and value in macros:
+            nxt = tokens[index + 1][1] if index + 1 < len(tokens) else ""
+            invoked = (macros[value] and nxt == "(") or (not macros[value] and nxt != "(")
+            if invoked:
+                notes.append(
+                    f"{path}:{line} {value} DOC_COVERAGE: macro-generated function cannot be accounted")
+    return notes
+
+
 def function_definitions(code, blocks, path):
     tokens = tokenize(code)
     definitions = []
@@ -523,8 +626,8 @@ def function_definitions(code, blocks, path):
                     open_at += 1
                     name_at = open_at - 1
                     if name_at >= 0 and tokens[name_at][0] == "ident" and tokens[name_at][1] not in NOT_FUNCTIONS:
-                        # Reject function-pointer declarators: type (*name)(args) {
-                        if not (name_at >= 1 and tokens[name_at - 1][1] == "*"):
+                        # Pointer returns such as char *name(void) are ordinary definitions.
+                        if not _func_ptr_declarator(tokens, name_at):
                             name = tokens[name_at][1]
                             start_line = tokens[name_at][2]
                             scan = name_at - 1
@@ -564,7 +667,8 @@ def function_declarations(code, path):
             brace = max(0, brace - 1)
         elif brace == 0 and value == "(" and index > 0 and tokens[index - 1][0] == "ident":
             name = tokens[index - 1][1]
-            if name not in NOT_FUNCTIONS and not (index > 1 and tokens[index - 2][1] == "*"):
+            name_at = index - 1
+            if name not in NOT_FUNCTIONS and not _func_ptr_declarator(tokens, name_at):
                 depth = 1
                 look = index + 1
                 while look < len(tokens) and depth:
@@ -577,28 +681,36 @@ def function_declarations(code, path):
                 while after < len(tokens) and tokens[after][1] not in {";", "{"}:
                     after += 1
                 nxt = tokens[look][1] if look < len(tokens) else ""
-                if nxt == "(":
-                    continue
-                if after < len(tokens) and tokens[after][1] == ";":
+                if nxt != "(" and after < len(tokens) and tokens[after][1] == ";":
                     start_line = tokens[index - 1][2]
                     scan = index - 2
                     while scan >= 0 and tokens[scan][1] not in {";", "{", "}"}:
                         start_line = tokens[scan][2]
                         scan -= 1
                     declarations.append({"path": path, "name": name, "line": tokens[index - 1][2],
-                                         "start": start_line})
+                                         "start": start_line,
+                                         "params": _param_names(tokens, index, look - 1),
+                                         "void_return": _returns_void(tokens, name_at)})
         index += 1
     return declarations
 
 
-def adjacent_documentation(blocks, start_line, lines):
-    previous = [block for block in blocks if block["end"] < start_line]
+def leading_documentation(blocks, start_line, lines):
+    previous = [block for block in blocks
+                if block["end"] < start_line and not block.get("trailing")]
     if not previous:
-        return False, "missing definition documentation"
+        return None
     block = previous[-1]
     for number in range(block["end"] + 1, start_line):
         if number - 1 < len(lines) and lines[number - 1].strip():
-            return False, "missing definition documentation"
+            return None
+    return block
+
+
+def adjacent_documentation(blocks, start_line, lines):
+    block = leading_documentation(blocks, start_line, lines)
+    if block is None:
+        return False, "missing definition documentation"
     text = block["text"]
     if re.search(r"(?:^|\s)@file\b", text):
         return False, "file header cannot document a function definition"
@@ -607,12 +719,29 @@ def adjacent_documentation(blocks, start_line, lines):
     return True, ""
 
 
-def scan_file(path, profile):
+def declaration_contract(text, item):
+    errors = []
+    documented = set(re.findall(r"@param(?:\[[^\]]*\])?\s+([A-Za-z_]\w*)", text))
+    missing = []
+    for name in item.get("params", []):
+        if name is None:
+            errors.append("DOC_PARAM: unnamed parameter requires a documented declaration")
+        elif name not in documented:
+            missing.append(name)
+    if missing:
+        errors.append(f"DOC_PARAM: missing={sorted(missing)}")
+    if not item.get("void_return") and not re.search(r"(?:^|\s)@(?:return|retval)\b[ \t]+\S", text):
+        errors.append("DOC_RETURN: missing return description")
+    return errors
+
+
+def scan_file(path, profile, macros=None):
     original = path.read_text(encoding="utf-8-sig")
     processed, unclear = preprocess(original, profile, path)
     code, blocks = scan_comments(processed)
     definitions, syntax = function_definitions(code, blocks, path)
-    lines = processed.splitlines()
+    # Use original lines so blanked directives still separate a macro/include comment from the next definition.
+    lines = original.splitlines()
     findings = []
     documented = 0
     for item in definitions:
@@ -630,7 +759,12 @@ def scan_file(path, profile):
             ok, reason = adjacent_documentation(blocks, item["start"], lines)
             if not ok:
                 findings.append(f"{path}:{item['line']} {item['name']} DOC_PUBLIC: {reason}")
-    return definitions, findings, unclear + syntax, documented
+                continue
+            block = leading_documentation(blocks, item["start"], lines)
+            for finding in declaration_contract(block["text"] if block else "", item):
+                findings.append(f"{path}:{item['line']} {item['name']} {finding}")
+    extra = macro_generated_functions(code, macros if macros is not None else generating_macros(original), path)
+    return definitions, findings, unclear + syntax + extra, documented
 
 
 def xml_definitions(xml_dir, work, originals):
@@ -669,7 +803,7 @@ def match_coverage(scanned, extracted, path_errors):
         candidates = [entry for i, entry in enumerate(extracted)
                       if i not in used and entry["path"] == item["path"] and entry["name"] == item["name"]
                       and (entry["start"] in {item["start"], item["line"]}
-                           or item["line"] in range(entry["start"], entry["start"] + 8))]
+                           or entry["line"] in {item["start"], item["line"]})]
         if len(candidates) != 1:
             unclear += 1
             errors.append(
@@ -698,6 +832,9 @@ def documentation(tool, root, files, doxyfile):
         work = Path(tmp).resolve()
         scope = work / "src"
         originals = {}
+        macros = {}
+        for path in files:
+            macros.update(generating_macros(path.read_text(encoding="utf-8-sig")))
         for path in files:
             copy = scope / path.relative_to(root)
             copy.parent.mkdir(parents=True, exist_ok=True)
@@ -705,7 +842,7 @@ def documentation(tool, root, files, doxyfile):
             originals[copy] = path
             if not file_header(copy):
                 errors.append(f"{path}:1 DOC_FILE: missing leading @file/@brief block")
-            definitions, findings, unclear, covered = scan_file(path, profile)
+            definitions, findings, unclear, covered = scan_file(path, profile, macros)
             scanned.extend(definitions)
             errors.extend(findings)
             unclear_notes.extend(unclear)
