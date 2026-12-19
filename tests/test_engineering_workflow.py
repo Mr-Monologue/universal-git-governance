@@ -76,6 +76,103 @@ class WorkflowTests(unittest.TestCase):
         return self.cli("validate_state.py", self.write("contract.json", self.contract),
                         self.write("state.json", self.state), *extra, code=code)
 
+    def reviewed_candidate(self, level, trigger, timing="after_validation"):
+        self.contract["review"] = dict(level=level, scope=["port.write"], reason="port contract",
+                                       timing=timing, triggers=[trigger])
+        self.state = read(self.package / "assets/task-state.json")
+        self.state.update(git_baseline="b" * 40, candidate="a" * 40, review_scope=["port.write"])
+        move(self.state, "IMPLEMENTING")
+        move(self.state, "FUNCTION_VALIDATION")
+        self.state["review_disposition"] = dict(
+            status="PASS", revision=self.state["candidate"], evidence="signed review log",
+            level=level, scope=["port.write"], timing=timing, independent=True,
+            reviewer=self.contract["roles"]["reviewer"])
+        if level == "R3":
+            self.state["full_reviews_used"] = 1
+            self.state["remaining"]["full_reviews"] = 0
+        if timing == "after_validation":
+            self.finish_validation()
+
+    def finish_validation(self):
+        self.state["verification"][0].update(result="PASS", revision=self.state["candidate"], evidence="host log")
+        move(self.state, "QUALITY_CHECK")
+        if self.contract["review"]["level"] != "R0":
+            move(self.state, "REVIEWING")
+        move(self.state, "ACCEPTED")
+
+    def check_gate(self, *options, code=0):
+        return self.cli("validate_state.py", self.write("contract.json", self.contract),
+                        self.write("state.json", self.state), *options, code=code)
+
+    def test_scoped_review_binds_candidate_level_scope_and_independence(self):
+        for level, trigger in (("R1", "unknown_cause"), ("R2", "key_interface"), ("R3", "major_architecture")):
+            with self.subTest(level=level):
+                self.reviewed_candidate(level, trigger)
+                self.validate()
+                record = self.state.pop("review_disposition")
+                self.validate(code=1)
+                for invalid in (dict(status="NOT_RUN"), dict(status="FAIL"), dict(revision="c" * 40),
+                                dict(scope=["unrelated"]), dict(independent=False), dict(evidence="")):
+                    self.state["review_disposition"] = {**record, **invalid}
+                    self.validate(code=1)
+                self.state["review_disposition"] = record
+                if level == "R3":
+                    self.state["full_reviews_used"] = 0
+                    self.state["remaining"]["full_reviews"] = 1
+                    self.validate(code=1)
+
+    def test_hazardous_test_requires_prior_review_even_before_acceptance(self):
+        self.reviewed_candidate("R3", "critical_protection", "before_test")
+        self.contract["review"]["triggers"].append("hazardous_test")
+        gate = "--before-hazardous-test"
+        self.check_gate(gate)
+        record = self.state.pop("review_disposition")
+        self.check_gate(gate, code=1)
+        self.state["review_disposition"] = {**record, "timing": "after_validation"}
+        self.check_gate(gate, code=1)
+        self.state["review_disposition"] = record
+        self.finish_validation()
+        self.validate()
+        self.contract["review"]["level"] = "R0"
+        self.contract["review"]["timing"] = "after_validation"
+        self.state["review_disposition"] = dict(status="NOT_REQUIRED", reason="host tests passed")
+        self.validate(code=1)
+
+    def test_r0_rejects_symbolic_candidate_with_old_pass(self):
+        self.reviewed_candidate("R0", "mandatory")
+        self.contract["review"]["triggers"] = []
+        self.state["review_disposition"] = dict(status="NOT_REQUIRED", reason="host coverage")
+        self.validate()
+        self.state["candidate"] = "HEAD"
+        self.assertIn("full candidate SHA", self.validate(code=1))
+        self.state["candidate"] = "c" * 40
+        self.assertIn("verification revision differs", self.validate(code=1))
+
+    def test_r0_artifact_bytes_and_build_source_are_separate_gates(self):
+        self.reviewed_candidate("R0", "mandatory")
+        self.state["review_disposition"] = dict(status="NOT_REQUIRED", reason="host coverage")
+        self.validate(code=1)
+        self.contract["review"]["triggers"] = []
+        self.contract["required_artifacts"] = ["demo.hex"]
+        self.validate(code=1)
+        artifact = self.project / "demo.hex"
+        artifact.write_bytes(b":00000001FF\\n")
+        digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        record = dict(path=artifact.name, revision=self.state["candidate"], branch="feature/host",
+                      build="PASS", toolchain="fixture", configuration="host", command="fixture build",
+                      evidence="build log", sha256=digest, source_matches_commit=True)
+        self.state["artifacts"] = [record]
+        args = ("--artifact-root", self.project)
+        self.assertIn("digests match", self.check_gate(*args))
+        for invalid in (dict(source_matches_commit=False), dict(revision="e" * 40),
+                        dict(evidence=""), dict(build="FAIL"), dict(flash=dict(
+                            sha256="f" * 64, result="PASS", verify="PASS", test="NOT RUN", evidence="log"))):
+            self.state["artifacts"] = [{**record, **invalid}]
+            self.check_gate(*args, code=1)
+        self.state["artifacts"] = [record]
+        artifact.write_bytes(b"other build")
+        self.assertIn("digest mismatch", self.check_gate(*args, code=1))
+
     def test_normal_acceptance_suggestion_no_charge(self):
         self.state.update(issues=[], rounds=[], cluster_rounds_used={})
         self.state["remaining"]["task_repair_rounds"] = 2
@@ -276,13 +373,13 @@ class WorkflowTests(unittest.TestCase):
 
     def test_installed_missing_conflict_and_session_evidence(self):
         profile = self.profile("Reviewer", "contract scope independence budget")
-        spec = dict(name=NAME, version="0.1.1", required_levels=["INSTALLED"], archive=str(self.archive),
+        spec = dict(name=NAME, version="0.1.2", required_levels=["INSTALLED"], archive=str(self.archive),
                     sha256=hashlib.sha256(self.payload).hexdigest())
         profile["skills"] = [spec]
         self.assertIn("DISCOVERED NOT CONFIRMED", self.preflight(profile))
         spec["required_levels"].append("DISCOVERED")
         self.preflight(profile, code=1)
-        spec["evidence"] = {"DISCOVERED": dict(result="PASS", version="0.1.1", path=str(self.package),
+        spec["evidence"] = {"DISCOVERED": dict(result="PASS", version="0.1.2", path=str(self.package),
                                                session="current", reference="fixture session inventory")}
         self.preflight(profile)
         spec["evidence"]["DISCOVERED"]["session"] = "earlier"
@@ -291,7 +388,7 @@ class WorkflowTests(unittest.TestCase):
         candidate = other / NAME
         candidate.mkdir(parents=True)
         current = (self.package / "SKILL.md").read_text(encoding="utf-8")
-        (candidate / "SKILL.md").write_text(current.replace("0.1.1", "1.0.0"), encoding="utf-8")
+        (candidate / "SKILL.md").write_text(current.replace("0.1.2", "1.0.0"), encoding="utf-8")
         report = self.preflight(profile, "--visible-skills", other, code=1)
         self.assertIn("1.0.0", report)
         self.assertIn("conflicting", report)

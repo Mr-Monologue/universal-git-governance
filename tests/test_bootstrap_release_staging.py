@@ -11,7 +11,7 @@ from scripts import stage_bootstrap_release as stage
 
 class StagingTests(unittest.TestCase):
     def test_new_candidate_does_not_change_historical_releases_or_same_version_assets(self):
-        tag = 'v3.1.0-rc.4'
+        tag = 'v3.1.0-rc.5'
         commit = 'a' * 40  # Protocol fixture, never a release or source commit claim.
         assets = stage.stage_assets(support.ROOT, tag, commit)
         raw = assets['bootstrap-v1.json']
@@ -22,9 +22,11 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(current['release_commit'], commit)
         previous = support.read_json(support.ROOT / 'tests/fixtures/bootstrap/v3.1.0-rc.3/packages.json')
         old = {item['name']: item for item in previous['skills']}
+        changed = {'engineering-workflow': '0.1.2', 'agent-code-review': '0.1.1'}
+        self.assertEqual({item['name'] for item in current['skills']}, set(old))
         for item in current['skills']:
-            if item['name'] == 'engineering-workflow':
-                self.assertEqual(item['version'], '0.1.1')
+            if item['name'] in changed:
+                self.assertEqual(item['version'], changed[item['name']])
                 self.assertNotEqual(item['sha256'], old[item['name']]['sha256'])
             else:
                 self.assertEqual(item, old[item['name']])
