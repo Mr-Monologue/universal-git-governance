@@ -31,7 +31,7 @@ python -I -B scripts/validate_state.py contract.json state.json --previous prior
 python -I -B scripts/preflight.py readiness.json --project . --visible-skills <额外可见的用户级或父级根目录>
 ```
 
-状态 JSON 沿用 [W01 状态字段](assets/task-state.json)。问题项使用 id、classification、status（OPEN、IN_REPAIR、CLOSED 或 QUEUED）、requirement、evidence、reason、hypothesis、cluster、round_ids 和 reopen_if。修复轮次使用 id、clusters、baseline、change、verification、incremental_review，实际修改消耗一轮。最后一轮正在验证时可标注 outcome 为 PENDING；复核完成后补齐结果并更新问题。审批修订在 amendments 追加 version、reason、impact、approval。旧契约版本发生变化时同时提供旧契约文件。新增的 issue ID 可以指向已有 cluster，任务和根因账本连续累计。
+状态 JSON 沿用 [W01 状态字段](assets/task-state.json)。问题项使用 id、classification、status（OPEN、IN_REPAIR、CLOSED 或 QUEUED）、requirement、evidence、reason、hypothesis、cluster、round_ids 和 reopen_if。修复轮次使用 id、clusters、baseline、change、verification、incremental_review，实际修改消耗一轮。最后一轮正在验证时可标注 outcome 为 PENDING；复核完成后补齐结果并更新问题。审批修订在 amendments 追加 version、reason、impact、approval。旧契约版本发生变化时同时提供旧契约文件。新增的 issue ID 可以指向已有 cluster，任务和根因账本连续累计。可选字段 `nodes`、`review`、`current_node`、`commits`、`todos`、`review_disposition` 以及验证项上的 `revision` / `reuse` 用于多节点、候选绑定和 R0 收口；缺少这些字段的 RC.4 记录继续按原规则检查。
 
 一次静态 PASS 只说明当前记录相符；比较检查点时还核查事件衔接、账本继承与修订记录。证据字段定位实际材料，真实性、根因等价、Git 权限和独立性由执行者核实。退出码 0 表示所检查记录一致，1 表示失败，2 表示材料不足或无法执行。BLOCKED / REASSESSMENT_REQUIRED 的一致记录可以得到 PASS，此时允许的下一动作分别是等待解除条件或准备复审。
 
