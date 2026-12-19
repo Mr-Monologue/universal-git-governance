@@ -109,15 +109,25 @@ class WorkflowNodeTests(unittest.TestCase):
             state["nodes"][1].update(status="IN_PROGRESS", candidate=candidate)
         return state
 
+    def rc4_planned_records(self):
+        contract = load(ROOT / "templates/workflow/task-contract.json")
+        state = load(ROOT / "templates/workflow/task-state.json")
+        self.assertNotIn("nodes", contract)
+        self.assertNotIn("review", contract)
+        self.assertNotIn("current_node", state)
+        self.assertNotIn("commits", state)
+        return contract, state
+
     def test_rc4_records_remain_valid_on_old_and_new_validators(self):
-        contract = load(ROOT / "dist/M02/contract.json")
-        state = load(ROOT / "dist/M02/state.json")
+        contract, state = self.rc4_planned_records()
         if RC4_VALIDATOR.is_file():
             self.run_validator(RC4_VALIDATOR, contract, state)
         self.run_validator(VALIDATOR, contract, state)
         handover = load(ROOT / "examples/workflow/handover.json")
-        example = load(ROOT / "templates/workflow/task-contract.json")
+        example = deepcopy(contract)
         example["authorization"].update(reference="fixture owner OK", allowed=["implementation and test"])
+        if RC4_VALIDATOR.is_file():
+            self.run_validator(RC4_VALIDATOR, example, handover)
         self.run_validator(VALIDATOR, example, handover)
 
     def test_multi_node_feature_keeps_two_real_commits(self):
