@@ -19,7 +19,36 @@
 
 结构化契约可用可选字段 `nodes` 声明节点计划。每项至少包含 `id` 与局部 `goal`，并可写 `depends_on`、`paths`、`advance_when` 和本节点适用的验收 ID。依赖必须指向已声明节点且不能成环。状态用 `current_node`、`nodes[]`（`status` 为 PENDING / IN_PROGRESS / BLOCKED / COMPLETED / SKIPPED，以及候选、证据或跳过原因）、`commits[]` 和 `todos[]` 记录进度。恢复时沿用这些字段、原冻结摘要和剩余预算，不重新初始化任务。
 
-审查策略用可选字段 `review` 预留：`level` 取 R0–R3，`required` 表示是否必须独立审查，`reason` / `timing` / `scope` 记录依据。缺少 `review` 的既有契约继续按 RC.4 规则：进入 `ACCEPTED` 前须经过 `REVIEWING`，且在审查预算大于 0 时留下完整审查记录。显式 `required: false` 仅允许 R0，并须写明理由。
+## 节点交付核对与审查准入
+
+**每次交回都做轻量核对。** Orchestrator 对照契约、角色和节点，确认实际 Feature、基线、候选 SHA、变更路径与 Diff 摘要。核对索引及尚未纳入的改动、远端包含关系和授权待办。查看实际构建、功能和适用的格式、Doxygen、静态检查记录，追到命令、工具版本、范围及候选。交回结论写明缺项、风险信号、实验前提、下一动作与停止点。此核对不消耗完整审查额度。提交、交付 HEX、常规测试通过或合并动作本身都不触发代码审查。
+
+开工按实际风险选择以下范围。普通低风险任务可显式选 R0。组织、项目、合同与 Owner 的强制要求优先。超范围 Diff、接口或保护变化时暂停受影响的动作，记录依据与影响，按获准范围升级或申请契约修订。脚本只能检查已声明的触发条件。
+
+| 等级 | 适用目标与处理 | 可选 `review.triggers` 中各项要求的最低等级 |
+| --- | --- | --- |
+| R0 | 客观验证足够，完成轻量核对即可 | 无强制触发 |
+| R1 | 根因不明时先限定问题，查函数与直接调用链 | `unknown_cause`、`mandatory`、`hazardous_test` |
+| R2 | 关键接口、驱动、算法或重要行为变化，查本任务 Diff、受影响的接口与依赖 | `key_interface` |
+| R3 | 完整审查约定模块或系统，保留专项安全要求 | `major_architecture`、`critical_protection`、`major_concurrency`、`major_resources` |
+
+- 契约 `review` 填 `level` 和非空 `reason`。可选 `required` 在 R0 为 false，其他级别为 true。需要独立审查时填 `scope` 字符串列表，`timing` 默认 `after_validation`。危险测试必须声明 `hazardous_test` 并选择 `before_test`。多个触发取最高要求。缺少整个 `review` 的 RC.4 旧契约仍经 REVIEWING，预算大于零时必须有完整审查记录。
+- R0 在状态填 `review_disposition.status = NOT_REQUIRED` 及 `reason`。R1–R3 的记录填写实际 `level`、`timing`、覆盖约定范围的 `scope`、`revision`（当前提交完整 SHA）、`reviewer`（契约指定人）、`independent`、`evidence` 和 `status`（PASS、FAIL 或 NOT_RUN）。仅独立审查 PASS 且有报告定位才能收口。显式分级（含 R0）或多节点、阶段提交记录收口时，`candidate` 必须为完整提交 SHA，不能用 HEAD 或分支名。验证项另用 `revision` 或有依据的复用记录绑定候选。
+- 危险测试前在 FUNCTION_VALIDATION 运行状态验证器并加 `--before-hazardous-test`。缺少已通过的前置审查、必要制品记录或仍有阻断与待决事项，禁止开展危险测试。普通快照 PASS 不授予实验权限。工程师还须核实实际审查时间、保护、硬件条件与实验授权。收口时通过 REVIEWING 核对该候选原报告，不要求再审一次。
+- 编译、格式、文档或测试已定位的错误直接派修。验证失败且原因不明时明确分析目标再选择 R1 或 R2。工具未运行、覆盖不明或必需检查失败均保留真实结果，不允许验收。自动检查通过不能证明逻辑、注释语义或所有手写函数均已覆盖。
+
+## 构建制品交接
+
+交付 HEX、ELF 等制品时，在契约 `required_artifacts` 列出必需的相对路径。状态 `artifacts` 为本候选的记录列表，每项写入以下证据。无制品任务可省略两字段。
+
+| 字段 | 核对依据 |
+| --- | --- |
+| `path`、`sha256` | 构建目录相对路径、实际字节的小写 SHA-256，必要时附版本标识 |
+| `branch`、`revision`、`source_matches_commit` | Feature、完整提交 SHA、构建输入与该提交一致的核对结论。确认工作树、生成输入和未提交变更的影响 |
+| `toolchain`、`configuration`、`command`、`build`、`evidence` | 环境与工具链版本、有效配置、实际命令、构建结果和原始日志位置 |
+| 已烧录时的 `flash` | `sha256`、`result`、`verify`、`test` 和 `evidence`，结果用 PASS / FAIL / NOT RUN。把契约必需的烧录、Verify、实测另列为验收 ID |
+
+在交接现场向验证器传 `--artifact-root` 和批准的构建目录做只读字节核对。默认快照检查只核记录。缺件、来源不清、存在未纳入候选的构建输入、构建未通过或提交不符，先补证、保存对应版本或从候选重建。摘要只能确认字节一致。常规交付不做反汇编或全源码审查。有具体优化、链接布局、指令时序或二进制异常证据时才做对应的专项分析。
 
 ## 状态与转换
 
@@ -90,7 +119,7 @@
 | BLOCKED、DECISION_REQUIRED | 受阻前状态或 PLANNED | 提供解除阻断的证据或明确决定。回到 PLANNED 须记录修订授权；若回 S0，显式更新模块阶段。保留原账本 |
 | ACCEPTED | REVIEWING | 仅限出现真实新证据或相关代码变化，记录重开的问题、授权范围与受影响验收项；沿用剩余预算，按增量范围复核 |
 
-修复后的 FUNCTION_VALIDATION、QUALITY_CHECK、REVIEWING 均属于原轮次。首次进入 REVIEWING 执行契约内的完整审查；已用完整审查额度后只做增量复审。无需独立审查时记录 `review_disposition.status = NOT_REQUIRED` 及理由，不冒充 `PASS`。必要项 FAIL、NOT RUN 或未知时禁止进入 ACCEPTED。缺少硬件等外部条件时保留当前 Feature 和真实 BLOCKED 或未完成状态。已满足全部条目且没有阻断时停止。可选建议不启动新一轮开发。节点交回只更新节点进度和候选，不把全任务标为 ACCEPTED。
+修复后的 FUNCTION_VALIDATION、QUALITY_CHECK、REVIEWING 均属于原轮次。进入 REVIEWING 时核对契约规定的审查及现有有效报告。只有 R3 或旧契约规定的完整审查占用完整审查额度，后续仅按影响增量复审。无需独立审查时记录 `review_disposition.status = NOT_REQUIRED` 及理由，不冒充 `PASS`。必要项 FAIL、NOT RUN 或未知时禁止进入 ACCEPTED。缺少硬件等外部条件时保留当前 Feature 和真实 BLOCKED 或未完成状态。已满足全部条目且没有阻断时停止。可选建议不启动新一轮开发。节点交回只更新节点进度和候选，不把全任务标为 ACCEPTED。
 
 ## 中断与恢复
 

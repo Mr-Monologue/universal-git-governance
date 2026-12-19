@@ -1,5 +1,6 @@
 """Check W01 records without changing them. Python 3.11+, standard library."""
 import argparse
+import hashlib
 from collections import Counter
 import json
 from pathlib import Path
@@ -106,20 +107,28 @@ def review_policy(data):
         return {"legacy": True, "required": True, "level": None, "reason": None}
     require(isinstance(review, dict), "invalid review policy")
     level = review.get("level", review.get("default_level"))
-    if level is not None:
-        require(level in REVIEW_LEVELS, "invalid review level")
-    required = review.get("required")
-    if required is None:
-        required = level != "R0"
-    require(type(required) is bool, "review.required must be boolean")
-    if not required:
-        require(level in (None, "R0"), "independent review can be waived only at R0")
-        require(label(review.get("reason")), "waived review needs a recorded reason")
-        level = "R0"
-    elif level == "R0":
-        required = True
-    return {"legacy": False, "required": required, "level": level, "reason": review.get("reason"),
-            "timing": review.get("timing"), "scope": review.get("scope")}
+    require(level in REVIEW_LEVELS, "declare a review level R0-R3")
+    required = review.get("required", level != "R0")
+    require(type(required) is bool and required == (level != "R0"), "review level/requirement conflict")
+    require(label(review.get("reason")), "review policy needs a reason")
+    timing = review.get("timing", "after_validation")
+    require(timing in ("after_validation", "before_test"), "invalid review timing")
+    scope = review.get("scope")
+    if required:
+        require(labels(scope), "required review needs explicit scope")
+    # These are decisions recorded by the project, not risks inferred from the source.
+    triggers = review.get("triggers", [])
+    require(isinstance(triggers, list) and all(map(label, triggers)), "invalid review triggers")
+    for trigger in triggers:
+        floor = {"mandatory": "R1", "unknown_cause": "R1", "key_interface": "R2",
+                 "hazardous_test": "R1", "major_architecture": "R3",
+                 "critical_protection": "R3", "major_concurrency": "R3",
+                 "major_resources": "R3"}.get(trigger)
+        require(floor and level >= floor, f"invalid or insufficient review for {trigger}")
+    if "hazardous_test" in triggers:
+        require(timing == "before_test", "hazardous test requires prior review")
+    require(required or timing != "before_test", "R0 cannot waive a pre-test review")
+    return {"legacy": False, "required": required, "level": level, "timing": timing, "scope": scope}
 
 
 def nodes_contract(data):
@@ -227,10 +236,14 @@ def reuse_ok(item, candidate, previous_revision=None):
     return True
 
 
-def check_evidence_binding(s, verification, accepting):
+def check_evidence_binding(c, s, verification):
     candidate = s.get("candidate")
     commits = {item["sha"] for item in s.get("commits") or [] if isinstance(item, dict)}
-    multi = bool(commits) or bool(s.get("nodes"))
+    needs_revision = bool(commits or s.get("nodes") or c.get("review"))
+    if needs_revision:
+        require(git_revision(candidate), "explicit review or node delivery requires a full candidate SHA")
+    if commits:
+        require(candidate in commits, "accepted candidate is not a recorded Feature commit")
     for ident, item in verification.items():
         revision = item.get("revision")
         if revision not in (None, ""):
@@ -238,21 +251,79 @@ def check_evidence_binding(s, verification, accepting):
         if item.get("reuse") not in (None, {}):
             require(git_revision(candidate), f"{ident}: reuse requires a candidate SHA")
             reuse_ok(item, candidate)
-        if not accepting or item.get("result") != "PASS" or not git_revision(candidate or ""):
+        if not git_revision(candidate):
             continue
         if revision == candidate or reuse_ok(item, candidate):
             continue
-        require(not multi and revision in (None, ""),
+        require(not needs_revision and revision in (None, ""),
                 f"{ident}: verification revision differs from current candidate")
-        if commits:
-            require(candidate in commits, "accepted candidate is not a recorded Feature commit")
 
 
-def reviewed_path(state):
-    return any(event["to"] == "REVIEWING" for event in state["events"])
+def check_review(c, s, *, before_test=False):
+    policy = review_policy(c)
+    record = s.get("review_disposition") or {}
+    if before_test:
+        require(s["state"] == "FUNCTION_VALIDATION" and policy.get("timing") == "before_test",
+                "need active validation and mandatory pre-test review")
+        require(not any(i["classification"] in ("BLOCKING", "DECISION_REQUIRED") and i["status"] != "CLOSED"
+                        for i in s["issues"]), "unresolved test blocker or decision")
+    if not policy["required"]:
+        require(record.get("status") == "NOT_REQUIRED" and label(record.get("reason")),
+                "record NOT_REQUIRED review disposition")
+        return
+    if not before_test:
+        require(any(event["to"] == "REVIEWING" for event in s["events"]), "required review path missing")
+    if policy["legacy"]:
+        require(s["full_reviews_used"] or not c["budget"]["full_reviews"], "missing candidate or required review")
+        require("review_disposition" not in s or record.get("status") == "PASS", "required review not PASS")
+        return
+    require(record.get("status") == "PASS" and label(record.get("evidence")), "required review not PASS")
+    require(record.get("level") == policy["level"] and record.get("timing") == policy["timing"],
+            "review level or timing mismatch")
+    require(labels(record.get("scope")) and set(policy["scope"]) <= set(record["scope"]),
+            "required scope not covered")
+    require(record.get("independent") is True and record.get("reviewer") == c["roles"]["reviewer"],
+            "independent review by assigned reviewer required")
+    candidate = s["candidate"]
+    require(git_revision(candidate) and record.get("revision") == candidate, "review candidate mismatch")
+    if policy["level"] == "R3":
+        require(s["full_reviews_used"] > 0, "R3 requires a recorded full review")
 
 
-def check_acceptance(c, s, verification, blocking, decisions, used):
+def check_artifacts(c, s, root=None):
+    """Inspect current handoff records. Only open files under an explicitly provided build directory."""
+    required = c.get("required_artifacts", [])
+    records = index(s.get("artifacts", []), "path")
+    require(set(required) <= records.keys(), "missing required artifact")
+    if root is not None:
+        root = root.resolve(strict=True)
+        require(root.is_dir() and records, "need build directory and artifact records")
+    for name, item in records.items():
+        require(git_revision(s["candidate"]) and item.get("revision") == s["candidate"]
+                and item.get("source_matches_commit") is True, f"{name}: rebuild from the candidate")
+        require(item.get("build") == "PASS" and all(label(item.get(k)) for k in
+                ("branch", "command", "toolchain", "configuration", "evidence")), f"{name}: missing build evidence")
+        delivery = c.get("git_delivery") or {}
+        if delivery.get("branch"):
+            require(item["branch"] == delivery["branch"], f"{name}: build branch mismatch")
+        digest = item.get("sha256")
+        require(label(digest) and re.fullmatch("[0-9a-f]{64}", digest), f"{name}: invalid SHA-256")
+        if "flash" in item:
+            flash = item["flash"]
+            fields(flash, "sha256 result verify test evidence")
+            require(flash["sha256"] == digest and label(flash["evidence"])
+                    and all(flash[k] in RESULTS for k in ("result", "verify", "test")),
+                    f"{name}: inconsistent flash record")
+        if root is not None:
+            path = Path(name)
+            require(not path.anchor and ".." not in path.parts, "expected relative artifact path")
+            file = (root / path).resolve(strict=True)
+            require(file.is_relative_to(root) and file.is_file(), "artifact outside build directory")
+            with file.open("rb") as stream:
+                require(hashlib.file_digest(stream, "sha256").hexdigest() == digest, f"{name}: digest mismatch")
+
+
+def check_acceptance(c, s, verification, blocking, decisions):
     require(all(r.get("outcome") != "PENDING" for r in s["rounds"]), "unfinished repair verification")
     require(not blocking and not decisions, "open blocking issue or required decision")
     require(label(s["candidate"]), "missing candidate")
@@ -262,26 +333,9 @@ def check_acceptance(c, s, verification, blocking, decisions, used):
         recorded = index(s.get("nodes") or [], "id")
         require(recorded and all(recorded[ident].get("status") in NODE_DONE for ident in declared),
                 "task ACCEPTED requires every node COMPLETED or SKIPPED")
-    policy = review_policy(c)
-    disposition = s.get("review_disposition")
-    if disposition is not None:
-        require(isinstance(disposition, dict) and disposition.get("status") in REVIEW_RESULTS,
-                "invalid review disposition")
-        require(label(disposition.get("reason") or disposition.get("evidence")),
-                "review disposition needs a reason or evidence")
-    if policy["required"]:
-        require(reviewed_path(s), "required review path missing")
-        require(used or not c["budget"]["full_reviews"], "missing candidate or required review")
-        if not policy["legacy"]:
-            if disposition is None:
-                require(used or not c["budget"]["full_reviews"], "required review not recorded")
-            else:
-                require(disposition.get("status") == "PASS", "required review not PASS")
-    else:
-        require(isinstance(disposition, dict) and disposition.get("status") == "NOT_REQUIRED"
-                and label(disposition.get("reason")), "record NOT_REQUIRED review disposition")
-        require(disposition.get("status") != "PASS", "do not record a waived review as PASS")
-    check_evidence_binding(s, verification, True)
+    check_review(c, s)
+    check_artifacts(c, s)
+    check_evidence_binding(c, s, verification)
 
 
 def check_delivery(c, s):
@@ -366,6 +420,8 @@ def contract(data):
         versions.append(item["version"])
     require(versions == list(range(2, data["contract_version"] + 1)), "missing amendment history")
     review_policy(data)
+    if "required_artifacts" in data:
+        require(labels(data["required_artifacts"]), "declare required artifact paths")
     nodes_contract(data)
     return criteria
 
@@ -502,7 +558,7 @@ def validate(c, s):
         require(in_flight and status in {"REPAIRING", "FUNCTION_VALIDATION", "QUALITY_CHECK", "REVIEWING"},
                 "REASSESSMENT_REQUIRED: exhausted repair budget with unresolved blocker")
     if status == "ACCEPTED":
-        check_acceptance(c, s, verification, blocking, decisions, used)
+        check_acceptance(c, s, verification, blocking, decisions)
     check_delivery(c, s)
 
 
@@ -573,6 +629,8 @@ def main():
     parser.add_argument("state", type=Path)
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--previous-contract", type=Path)
+    parser.add_argument("--before-hazardous-test", action="store_true", help="check review prerequisites only")
+    parser.add_argument("--artifact-root", type=Path, help="also hash actual files below this build directory")
     args = parser.parse_args()
     s = {}
     try:
@@ -580,6 +638,12 @@ def main():
         if isinstance(s, dict):
             print("task", s.get("task_id"), "stage", s.get("stage"), "state", s.get("state"), "remaining", s.get("remaining"))
         validate(c, s)
+        if args.before_hazardous_test:
+            check_review(c, s, before_test=True)
+            check_artifacts(c, s)
+        if args.artifact_root is not None:
+            check_artifacts(c, s, args.artifact_root)
+            print("Artifact digests match; build provenance requires independent evidence")
         if args.previous_contract and not args.previous:
             raise ValueError("--previous-contract requires --previous")
         if args.previous:
@@ -592,6 +656,8 @@ def main():
     except (KeyError, TypeError, OSError, ValueError) as error:
         print("FAIL: stop and reconcile records;", error)
         return 1
+    if args.before_hazardous_test:
+        print("Pre-test records consistent; hardware authorization and safety checks still required")
     action = {"PLANNED": "confirm contract, authorization and preflight", "IMPLEMENTING": "implement scoped work",
               "FUNCTION_VALIDATION": "validate current candidate", "QUALITY_CHECK": "check required constraints",
               "REVIEWING": "review current evidence within scope", "REPAIRING": "continue the authorized round",
@@ -604,6 +670,8 @@ def main():
         action["QUALITY_CHECK"] = "accept if required evidence is complete; otherwise repair or block"
     if s.get("state") == "FUNCTION_VALIDATION":
         action["FUNCTION_VALIDATION"] = "validate current candidate; repair directly when the cause is known"
+        if policy.get("timing") == "before_test" and not args.before_hazardous_test:
+            action["FUNCTION_VALIDATION"] = "check --before-hazardous-test before hazardous validation"
     if s.get("current_node"):
         print("node", s.get("current_node"), "candidate", s.get("candidate"))
     print("PASS: consistent record; permitted next:", action[s["state"]])
