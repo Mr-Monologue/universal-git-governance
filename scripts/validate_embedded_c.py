@@ -139,7 +139,7 @@ def check_format_config(text):
 def check_doxygen_standard(text, path):
     return require_text(text, path, ('## 10. Doxygen 文档规范（强制）', '**本章为强制基线**',
                         '公开 `struct/enum/typedef`', '@param[in]', '@param[out]', '@retval',
-                        '单位', '范围', 'ISR/RTOS/DMA API')) + check_unapproved_claims(text, path)
+                        '单位', '范围', 'ISR/RTOS/DMA API', '手写函数定义', '覆盖不明')) + check_unapproved_claims(text, path)
 
 
 def check_doxygen_block(text, path, fragments):

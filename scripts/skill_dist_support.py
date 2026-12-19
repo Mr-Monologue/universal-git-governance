@@ -193,7 +193,7 @@ def package(name, root=ROOT, require_installable=True):
     if entry['channel'] == 'stable':
         require(version == '3.0.0', 'Git Governance must remain 3.0.0')
     else:
-        expected_version = {'embedded-c-module': '0.1.1', 'embedded-project-init': '0.1.0',
+        expected_version = {'embedded-c-module': '0.1.2', 'embedded-project-init': '0.1.0',
                             'engineering-workflow': '0.1.2', 'agent-code-review': '0.1.1'}[name]
         require(version == expected_version and metadata['metadata'].get('status') == 'draft',
                 f'Expected {name} Draft {expected_version}')
