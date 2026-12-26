@@ -227,6 +227,14 @@
         "github-copilot": "NOT RUN"
       },
       "description": "Git 分支、提交、集成和发布治理"
+    },
+    "software-architecture": {
+      "channel": "preview",
+      "compatibility": {
+        "codex": "NOT RUN",
+        "cursor": "NOT RUN"
+      },
+      "description": "按需架构分析与模块边界设计"
     }
   }
 }
