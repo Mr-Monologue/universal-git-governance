@@ -1,4 +1,4 @@
-# Engineering Workflow · 0.1.1 Draft / Preview
+# Engineering Workflow · 0.1.3 Draft / Preview
 
 包内包含工程标准、模板和两个只读 Python 3.11+ 标准库脚本。直接读取 [Skill 入口](SKILL.md) 即可执行协议。工作树内的 Agent 优先共享同一个 `.agents/skills/engineering-workflow/`。按需将[项目入口片段](assets/project-agents.md)和已有 AGENTS.md 人工合并，先核对冲突并取得写入授权。
 
@@ -27,11 +27,21 @@
 
 ```text
 python -I -B scripts/validate_state.py contract.json state.json
+python -I -B scripts/validate_state.py contract.json state.json --artifact-root build
+python -I -B scripts/validate_state.py contract.json state.json --before-hazardous-test --artifact-root build
 python -I -B scripts/validate_state.py contract.json state.json --previous prior-state.json --previous-contract prior-contract.json
 python -I -B scripts/preflight.py readiness.json --project . --visible-skills <额外可见的用户级或父级根目录>
 ```
 
-状态 JSON 沿用 [W01 状态字段](assets/task-state.json)。问题项使用 id、classification、status（OPEN、IN_REPAIR、CLOSED 或 QUEUED）、requirement、evidence、reason、hypothesis、cluster、round_ids 和 reopen_if。修复轮次使用 id、clusters、baseline、change、verification、incremental_review，实际修改消耗一轮。最后一轮正在验证时可标注 outcome 为 PENDING；复核完成后补齐结果并更新问题。审批修订在 amendments 追加 version、reason、impact、approval。旧契约版本发生变化时同时提供旧契约文件。新增的 issue ID 可以指向已有 cluster，任务和根因账本连续累计。
+按[任务契约](references/TASK_CONTRACT.md)选用参数。制品根仅由执行者明确指定，有实物才校验文件。危险测试前必须单独查前置条件。以上命令均不启动测试或烧录。
+
+例如接口变更任务可在契约中记录以下片段。实际报告写入状态的 `review_disposition`，当前候选的验证项也要标明版本。
+
+```json
+{"review":{"level":"R2","reason":"写入接口改变","scope":["port.write"],"timing":"after_validation","triggers":["key_interface"]}}
+```
+
+状态 JSON 沿用 [W01 状态字段](assets/task-state.json)。问题项使用 id、classification、status（OPEN、IN_REPAIR、CLOSED 或 QUEUED）、requirement、evidence、reason、hypothesis、cluster、round_ids 和 reopen_if。修复轮次使用 id、clusters、baseline、change、verification、incremental_review，实际修改消耗一轮。最后一轮正在验证时可标注 outcome 为 PENDING；复核完成后补齐结果并更新问题。审批修订在 amendments 追加 version、reason、impact、approval。旧契约版本发生变化时同时提供旧契约文件。新增的 issue ID 可以指向已有 cluster，任务和根因账本连续累计。可选字段 `nodes`、`review`、`current_node`、`commits`、`todos`、`review_disposition` 以及验证项上的 `revision` / `reuse` 用于多节点、候选绑定和 R0 收口；缺少这些字段的 RC.4 记录继续按原规则检查。
 
 一次静态 PASS 只说明当前记录相符；比较检查点时还核查事件衔接、账本继承与修订记录。证据字段定位实际材料，真实性、根因等价、Git 权限和独立性由执行者核实。退出码 0 表示所检查记录一致，1 表示失败，2 表示材料不足或无法执行。BLOCKED / REASSESSMENT_REQUIRED 的一致记录可以得到 PASS，此时允许的下一动作分别是等待解除条件或准备复审。
 

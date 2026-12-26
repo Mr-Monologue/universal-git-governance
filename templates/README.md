@@ -4,9 +4,10 @@
 
 可复用的工程项目与文件生成模板；不得收纳业务项目源码。
 
-当前状态：Embedded Project Draft / Preview 0.1.0。
+当前状态：Embedded Project Draft / Preview 0.1.1。
 
-[embedded-project](embedded-project/README.md) 是工程目录 Profile 与根文件模板的唯一人工维护源。
+新建、接入、升级或恢复项目时，从[项目初始化模板](embedded-project/project-setup.md)开始。
+[embedded-project](embedded-project/README.md) 是该模板、工程目录 Profile 与根文件模板的唯一人工维护源。
 提供 firmware（固件）、embedded-fullstack（软硬件及上位机）、robotics（机电控制系统）。
 编号稳定且不表示开发阶段；仅生成目录骨架，不生成具体芯片、硬件工程或应用源码。
 

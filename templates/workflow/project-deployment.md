@@ -1,6 +1,6 @@
 # 项目部署与迁移
 
-使用 Workflow 0.1.1 候选及后续批准发行的项目，请直接从本文“采用 Workflow 0.1.1 的项目”开始。下节固定记录 RC.3 的部署路径，供仍锁定旧版的项目使用。
+新建、接管、迁移、恢复可将[项目接入卡](../../templates/embedded-project/project-setup.md)交给 Agent。历史 RC.1/2 各三包，RC.3/4 各五包。新发行若包含 software-architecture，只有跨模块设计需要时才选用。旧项目先核对锁、收据、事务和冻结，保留规则与自定义文件，仅按批准计划变更所选包。使用 Workflow 0.1.1 或更新版本请直接看下文运行器部署步骤。
 
 ## 固定 RC.3 的项目
 
@@ -22,12 +22,12 @@
 
 4. Codex 与 Cursor 均打开包含 AGENTS.md、.agents/skills 和适用 .cursor/rules 的根，记录客户端版本、实际工作目录和初始 Skill 清单。Torsor 的 CubeMX 子目录会话需在项目根补验。检查入口引用在该根都存在，Cursor 报告适用规则。给 Orchestrator 一份真实契约，用只读 Git 说明旧 Feature 是否可承接新任务、验收提交是否已到指定目标及下一位责任人。分别报告 INSTALLED、DISCOVERED、INVOKED、FUNCTIONALLY_VERIFIED 与未执行项。
 
-## 采用 Workflow 0.1.1 的项目
+## 采用 Workflow 0.1.1 或更新版本的项目
 
 RC.3 的 Workflow 0.1.0 可以继续用原角色预检。采用下一版时，从 Owner 已批准的分发记录核对项目选择、包版本及来源；已发布 RC.3 项目按原锁决定是否迁移。新安装包与运行器单独核验，在正在进行的任务中先保护原有冻结。
 
 1. 用独立取得的批准摘要或受信签名检查对应版本的 `checksums.json`，核对仓库、发行 Tag、源提交和资产。与同一下载目录内另一份未经验证的摘要相符，不能单独作为批准依据。候选包只用于明确批准的隔离验收。准备正式业务部署时先核对官方 Release 已实际公开。
-2. Agent 验证五包清单和项目所选包，再核对 Bootstrap 和 Catalog 的原始字节及大小。分别部署到项目根的 `.agents/bootstrap/cloud-bootstrap.pyz` 和 `.agents/bootstrap/bootstrap-v1.json`。保留已有不同版本，预览差异并取得替换授权。将两项可信摘要的**外部批准来源**交给各角色；绝不从项目内就绪记录自动加载新运行器或新摘要。
+2. Agent 验证该发行自己的清单和项目所选包，再核对 Bootstrap 和 Catalog 的原始字节及大小。分别部署到项目根的 `.agents/bootstrap/cloud-bootstrap.pyz` 和 `.agents/bootstrap/bootstrap-v1.json`。保留已有不同版本，预览差异并取得替换授权。将两项可信摘要的**外部批准来源**交给各角色；绝不从项目内就绪记录自动加载新运行器或新摘要。
 3. 合并新包中的 AGENTS.md 片段和适用 Cursor Rules，记录本任务就绪记录位置、允许的联网边界和批准的工具身份。Agent 在普通开工、恢复、交接、任务完成及切换时主动运行事件 Preflight。开发者可以直接说“检查这个模块的计算结果”，无需在每次请求中另行提醒。
 4. 对部署后的实际项目根，使用安装包 README 所列的独立命令验证，记录运行器/清单身份、角色、任务和只读结果。原生发现、调用及 Agent 主动检查分别由实际会话记录证明。[发行与迁移说明](../../tools/cloud-bootstrap/README.md)
 

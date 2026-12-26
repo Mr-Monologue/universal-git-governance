@@ -11,6 +11,7 @@ COPIES = {SOURCE / 'profiles' / f'{name}.json': SKILL / 'assets/profiles' / f'{n
           for name in PROFILES}
 COPIES.update({SOURCE / 'assets' / name: SKILL / 'assets/templates' / name
                for name in ('README.md.tpl', 'gitignore.tpl')})
+COPIES[SOURCE / 'project-setup.md'] = SKILL / 'assets/project-setup.md'
 COPIES[Path('LICENSE')] = SKILL / 'LICENSE'
 
 

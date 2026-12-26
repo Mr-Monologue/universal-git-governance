@@ -14,7 +14,8 @@ EXPECTED = {'git-governance': ('git-governance', 'stable'),
             'embedded-c-module': ('skills/embedded-c-module', 'preview'),
             'embedded-project-init': ('skills/embedded-project-init', 'preview'),
             'engineering-workflow': ('skills/engineering-workflow', 'preview'),
-            'agent-code-review': ('skills/agent-code-review', 'preview')}
+            'agent-code-review': ('skills/agent-code-review', 'preview'),
+            'software-architecture': ('skills/software-architecture', 'preview')}
 EXCLUDED = {'.git', '.venv', '__pycache__', '.pytest_cache', '.DS_Store', 'Thumbs.db'}
 RESERVED = {'con', 'prn', 'aux', 'nul', *(f'com{i}' for i in range(1, 10)),
             *(f'lpt{i}' for i in range(1, 10))}
@@ -168,6 +169,8 @@ def package(name, root=ROOT, require_installable=True):
                          'scripts/preflight.py', 'scripts/lifecycle_preflight.py'))
         for key, expected in workflow_copies(root):
             require(files.get(key) == expected, f'Workflow source/copy drift: {key}')
+    elif name == 'software-architecture':
+        required.update(('README.md', 'references/cases.md'))
     elif name == 'agent-code-review':
         required.add('README.md')
         copies = REVIEW_COPIES
@@ -193,7 +196,9 @@ def package(name, root=ROOT, require_installable=True):
     if entry['channel'] == 'stable':
         require(version == '3.0.0', 'Git Governance must remain 3.0.0')
     else:
-        expected_version = '0.1.1' if name in ('embedded-c-module', 'engineering-workflow') else '0.1.0'
+        expected_version = {'embedded-c-module': '0.1.3', 'embedded-project-init': '0.1.1',
+                            'engineering-workflow': '0.1.3', 'agent-code-review': '0.1.2',
+                            'software-architecture': '0.1.0'}[name]
         require(version == expected_version and metadata['metadata'].get('status') == 'draft',
                 f'Expected {name} Draft {expected_version}')
     for key, content in files.items():

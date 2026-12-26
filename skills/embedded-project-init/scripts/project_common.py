@@ -8,7 +8,7 @@ from string import Template
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 PROFILES = ('firmware', 'embedded-fullstack', 'robotics')
-VERSION = '0.1.0'
+VERSION = '0.1.0'  # Scaffold output version, separate from the Skill version; existing manifests depend on it.
 MANIFEST = '.engineering-project.json'
 RESERVED = {'con', 'prn', 'aux', 'nul', *(f'com{i}' for i in range(1, 10)),
             *(f'lpt{i}' for i in range(1, 10))}

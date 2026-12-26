@@ -23,7 +23,7 @@ SKILL = ROOT / 'skills/embedded-c-module'
 REQUIRED = ('SKILL.md', 'README.md', 'LICENSE', 'assets/module.h.tpl', 'assets/module.c.tpl',
             'scripts/new_c_module.py', 'scripts/check_quality.py', 'assets/comments.settings.json',
             'assets/c-project.mdc', 'assets/agents-c.md', 'references/C_CODING_STANDARD.md',
-            'references/REVIEW_CHECKLIST.md', 'references/OPEN_DECISIONS.md',
+            'references/MODULE_BEHAVIOR.md', 'references/REVIEW_CHECKLIST.md', 'references/OPEN_DECISIONS.md',
             'references/CHANGE_REVIEW.md', 'references/STYLE_DECISION_REVIEW.md',
             'references/examples/style-review/README.md', 'references/config/.clang-format')
 
@@ -44,8 +44,8 @@ def validate(skill: Path = SKILL) -> list[str]:
     if not isinstance(description, str) or not 0 < len(description.strip()) <= 1024:
         errors.append('Skill description must be nonempty and <=1024 characters')
     metadata = data.get('metadata')
-    if not isinstance(metadata, dict) or metadata.get('version') != '0.1.1' or metadata.get('status') != 'draft':
-        errors.append('Skill metadata must be version 0.1.1 / draft')
+    if not isinstance(metadata, dict) or metadata.get('version') != '0.1.3' or metadata.get('status') != 'draft':
+        errors.append('Skill metadata must be version 0.1.3 / draft')
     for path in sorted(skill.rglob('*.md')):
         if not path.resolve().is_relative_to(skill):
             errors.append(f'External Markdown file: {path.name}')
@@ -65,7 +65,8 @@ def validate(skill: Path = SKILL) -> list[str]:
     errors.extend(check_format_config((skill / 'references/config/.clang-format').read_text(encoding='utf-8')))
     entry = (skill / 'SKILL.md').read_text(encoding='utf-8')
     errors.extend(require_text(entry, 'SKILL.md', ('Doxygen 是强制要求', '既有正式规则优先',
-                   '目标项目无正式规则时', '已批准默认值', '公开函数、类型', '单位', '范围', 'ISR/RTOS/DMA')))
+                   '目标项目无正式规则时', '已批准默认值', '公开函数、类型', '单位', '范围', 'ISR/RTOS/DMA',
+                   '函数定义', '覆盖不明')))
     errors.extend(require_text((skill / 'README.md').read_text(encoding='utf-8'), 'README.md',
                                ('Doxygen 强制', '既有正式规则优先', 'Skill 保持 Draft / Preview')))
     for suffix in ('h', 'c'):

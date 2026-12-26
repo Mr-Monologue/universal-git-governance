@@ -1,12 +1,15 @@
 ---
 name: embedded-project-init
-description: 为新建或明确授权补充骨架的嵌入式项目选择 firmware、embedded-fullstack 或 robotics Profile，预览并安全生成编号式目录和说明，执行只读结构验证。不用于迁移已有工程、生成 MCU/EDA 工程或执行 Git 初始化。
+description: 为嵌入式项目提供初始化与接入模板，覆盖新建、既有工程接入、Skill 版本升级和新电脑恢复；为新建或明确授权补充骨架的项目选择 firmware、embedded-fullstack 或 robotics Profile，预览并安全生成编号式目录，执行只读结构验证。目录生成器不重排已有工程，不生成 MCU/EDA 工程，不执行 Git 初始化。
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   status: "draft"
 ---
 
 # Embedded Project Init · Draft / Preview
+
+先用[项目初始化模板](assets/project-setup.md)收集项目信息并判断场景。NEW 按下列步骤生成目录；
+ADOPT、MIGRATE、RECOVER 按模板接入、升级或恢复，默认不运行目录生成器。Owner 明确要求为既有工程补充骨架时，也按下列步骤先预览。
 
 1. 确认用户明确给出的目标目录、项目显示名称及初始化授权，读取目标已有规范和文件。
    若需求不足以选择 Profile，询问范围；不得从工作目录猜测项目根，不访问无关工程。
