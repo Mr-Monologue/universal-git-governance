@@ -1,7 +1,8 @@
-# Embedded Project 模板 · Draft / Preview 0.1.0
+# Embedded Project 模板 · Draft / Preview 0.1.1
 
-本目录是 Profile 与输出模板的唯一人工维护源。
+本目录是 Profile、输出模板与项目初始化模板的唯一人工维护源。
 
+- [项目初始化模板](project-setup.md)：供使用者复制给 Agent，覆盖新建、接入、升级和恢复。随包分发，正文不使用相对链接。
 - [firmware](profiles/firmware.json)：纯固件，11 个叶子目录。
 - [embedded-fullstack](profiles/embedded-fullstack.json)：固件加硬件/上位机，18 个叶子目录。
 - [robotics](profiles/robotics.json)：增加机电、仿真及课程，34 个叶子目录。

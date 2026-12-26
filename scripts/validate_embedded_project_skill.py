@@ -19,7 +19,8 @@ else:
 REQUIRED = ('SKILL.md', 'README.md', 'LICENSE', 'references/PROFILE_GUIDE.md',
             'scripts/init_project.py', 'scripts/validate_project.py', 'scripts/project_common.py',
             'assets/profiles/firmware.json', 'assets/profiles/embedded-fullstack.json',
-            'assets/profiles/robotics.json', 'assets/templates/README.md.tpl', 'assets/templates/gitignore.tpl')
+            'assets/profiles/robotics.json', 'assets/templates/README.md.tpl', 'assets/templates/gitignore.tpl',
+            'assets/project-setup.md')
 
 
 def validate(skill=ROOT / SKILL):
@@ -38,8 +39,8 @@ def validate(skill=ROOT / SKILL):
         errors.append('Skill directory/name mismatch')
     if not isinstance(data.get('description'), str) or not 0 < len(data['description'].strip()) <= 1024:
         errors.append('Invalid description')
-    if data.get('metadata') != {'version': '0.1.0', 'status': 'draft'}:
-        errors.append('Expected Draft 0.1.0 metadata')
+    if data.get('metadata') != {'version': '0.1.1', 'status': 'draft'}:
+        errors.append('Expected Draft 0.1.1 metadata')
     for path in skill.rglob('*'):
         if not path.is_file() or '__pycache__' in path.parts:
             continue

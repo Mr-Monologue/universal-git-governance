@@ -23,7 +23,7 @@ class StagingTests(unittest.TestCase):
         previous = support.read_json(support.ROOT / 'tests/fixtures/bootstrap/v3.1.0-rc.3/packages.json')
         old = {item['name']: item for item in previous['skills']}
         changed = {'engineering-workflow': '0.1.2', 'agent-code-review': '0.1.1',
-                   'embedded-c-module': '0.1.2'}
+                   'embedded-c-module': '0.1.2', 'embedded-project-init': '0.1.1'}
         self.assertEqual({item['name'] for item in current['skills']}, set(old))
         for item in current['skills']:
             if item['name'] in changed:

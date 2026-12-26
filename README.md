@@ -40,7 +40,7 @@
 仅为评审和提案，不代表 Stable 或 Release 批准。
 [embedded-c-module](skills/embedded-c-module/README.md) 为 **Draft / Preview 0.1.2**，
 提供独立分发的模块开发工作流与 C/H 骨架生成器；使用已批准默认风格，并要求手写函数定义 Doxygen 覆盖，Skill 仍为 Draft / Preview。
-[embedded-project-init](skills/embedded-project-init/README.md) 为 **Draft / Preview 0.1.0**，
+[embedded-project-init](skills/embedded-project-init/README.md) 为 **Draft / Preview 0.1.1**，
 提供 firmware、embedded-fullstack、robotics 三种工程目录骨架，支持 Dry Run、冲突保护、幂等生成和只读验证。
 完整复制 Skill 后可在仓库外使用 Python 3.11+ 标准库运行；不自动执行 Git 或安装到其他工程。
 模板及 Profile 的唯一人工维护源为 [embedded-project](templates/embedded-project/README.md)，分发副本通过同步检查保持一致。
