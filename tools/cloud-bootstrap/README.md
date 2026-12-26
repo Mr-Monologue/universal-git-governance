@@ -7,6 +7,9 @@ Agent 可用 Python 3.11+ 从 GitHub 指定发行版安装工程 Skill。执行�
 | v3.1.0-rc.1 | git-governance 3.0.0 Stable、embedded-c-module 0.1.0 Preview、embedded-project-init 0.1.0 Preview |
 | v3.1.0-rc.2 | 与 RC.1 同名的三个包，embedded-c-module 升为 0.1.1 Preview |
 | v3.1.0-rc.3 | RC.2 三包，以及 engineering-workflow 0.1.0 Preview、agent-code-review 0.1.0 Preview |
+| v3.1.0-rc.4 | RC.3 五包中仅 engineering-workflow 更新为 0.1.1 Preview |
+
+RC.4 历史库存取自正式发行 Catalog，清单与 ZIP 取自公网留存原件。Owner 批准的源提交 `98cccf0aa99f6a0aae1a1f76de595560244f4863` 与 checksums.json SHA-256 `0a737e33b505f505e7178ccb3071dd7d6aec8035fbbbe6d086f64f0c13fb8c4b` 仅限该发行。新增的 software-architecture 不属于 RC.4，不得用其他发行补齐。
 
 ## 自然语言请求
 
@@ -86,9 +89,9 @@ Agent 沿用上文的仓库、项目、Catalog 和摘要参数。下表列出各
 
 项目使用经 Owner 独立批准的两项摘要定位本次部署。开发基线 017C 的运行器 SHA-256 为 `b31b10197e2a2cebd09220e05dd026bc0a34911b9cbd1ae8a761f7dc6b513570`，其 RC.1–RC.3 Catalog 为 `7aadcb2824befbba1672c7617a2f92e2fb77ca71bee01e453cae01c4e6f1b4ec`。RC.3 公开资产只有五个 ZIP 和清单。将 017C 运行器部署到历史项目时，应使用该提交的可复现构建及批准摘要。以后采用公开发布的独立运行器时，按如下顺序绑定新身份。
 
-1. 冻结已验证的候选源码提交。五个 Skill ZIP 按该源树确定性构建；`packages.json` 保存各包版本、渠道、字节数、摘要及源提交。在 staging 阶段记录候选 SHA。正式晋升产生新提交时，以实际 release 提交重新生成和验收，不能搬用候选清单摘要。
+1. 冻结已验证的候选源码提交。清单所列 Skill ZIP 按该源树确定性构建；`packages.json` 保存各包版本、渠道、字节数、摘要及源提交。在 staging 阶段记录候选 SHA。正式晋升产生新提交时，以实际 release 提交重新生成和验收，不能搬用候选清单摘要。
 2. 用清单原始字节摘要、提交及逐包文件库存扩展外置 `bootstrap-v1.json`，保留历史 Tag 的冻结记录。再构建独立运行器，将对应的已核验清单纳入运行资源。清单不引用自身、Catalog 或运行器的摘要。
-3. 对五个 ZIP、清单、运行器、Catalog 及随资产交付的项目部署与迁移说明生成 `checksums.json`。由 Owner 在可信渠道独立发布或签名该文件的摘要，明确绑定仓库、版本、源提交；信任根置于这组下载资产之外。项目先核对批准记录，再核对各资产。新运行器或新 Catalog 单独取得批准，禁止静默自更新。
+3. 对全部所选发行 ZIP、清单、运行器、Catalog 及随资产交付的项目部署与迁移说明生成 `checksums.json`。由 Owner 在可信渠道独立发布或签名该文件的摘要，明确绑定仓库、版本、源提交；信任根置于这组下载资产之外。项目先核对批准记录，再核对各资产。新运行器或新 Catalog 单独取得批准，禁止静默自更新。
 4. Agent 将经核验的运行器和 Catalog 放在项目 `.agents/bootstrap/`，采用[项目部署入口](../../templates/workflow/project-deployment.md)中的固定文件名。在 Windows 和 Linux 都可用独立 Python 解释器运行 `python -I -S -B <运行器路径> --help`。实际角色预检使用已安装 Workflow 的事件入口；独立项目无需 Engineering System 源码。
 
-由 Agent 在已提交的候选上运行 `python scripts/stage_bootstrap_release.py --tag v3.1.0-rc.4 --output <新目录>` 可准备本地验收物料。公开发行需要另行核对最终提交、Tag、签名或独立批准记录、资产可下载性以及独立安装结果。
+由 Agent 在已提交的候选上运行 `python scripts/stage_bootstrap_release.py --tag v3.1.0-rc.6 --output <新目录>` 可准备本地验收物料。此编号只用于综合候选演练，未创建发行。RC.5 维护范围检查点为 `76cdc3fd7d59215b633a42c47ae92f0178e0ea1a`，源码树 `5303e94fe1eb48074901dc5fa08436a7faad4621`。正式发布若另选编号须重新构建。公开发行需要另行核对最终提交、Tag、签名或独立批准记录、资产可下载性以及独立安装结果。

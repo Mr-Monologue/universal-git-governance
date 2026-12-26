@@ -8,12 +8,13 @@
 | git-governance | Stable 3.0.0 | `git-governance/` |
 | embedded-c-module | Draft / Preview 0.1.3 | `skills/embedded-c-module/` |
 | embedded-project-init | Draft / Preview 0.1.1 | `skills/embedded-project-init/` |
-| [engineering-workflow](../skills/engineering-workflow/README.md) | RC.3 为 0.1.0 Preview；下一候选为 0.1.1 Preview | `skills/engineering-workflow/` |
-| [agent-code-review](../skills/agent-code-review/README.md) | RC.3 为 0.1.0 Preview | `skills/agent-code-review/` |
+| [engineering-workflow](../skills/engineering-workflow/README.md) | Draft / Preview 0.1.3 | `skills/engineering-workflow/` |
+| [agent-code-review](../skills/agent-code-review/README.md) | Draft / Preview 0.1.2 | `skills/agent-code-review/` |
+| [software-architecture](../skills/software-architecture/README.md) | Draft / Preview 0.1.0 | `skills/software-architecture/` |
 
 Git Governance v3.0.0 原发行包、许可证、内容和旧安装入口保持原样。
 这里生成的是同一源码的新增可重现打包方式，不替换历史发行 ZIP，也不保证与旧 ZIP 字节相同。
-两个 Draft Skill 不因可安装而成为 Stable。11 项 C 默认风格已在 Task 010 批准为 ACCEPTED，Doxygen 强制原则不变。
+Draft Skill 不因可安装而成为 Stable。11 项 C 默认风格已在 Task 010 批准为 ACCEPTED，Doxygen 强制原则不变。
 
 ## 云端安装入口
 

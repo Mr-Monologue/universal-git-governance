@@ -56,7 +56,7 @@ jobs:
       - name: Package all catalog Skills locally
         run: |
           python scripts/skill_dist.py list
-          for skill in git-governance embedded-c-module embedded-project-init engineering-workflow agent-code-review; do
+          for skill in $(python -c 'from scripts.skill_dist_support import catalog; print(*catalog())'); do
             python scripts/skill_dist.py pack --skill "$skill" --output-dir "$RUNNER_TEMP/skill packages"
           done
       - name: Exercise standalone project Skill

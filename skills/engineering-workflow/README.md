@@ -1,4 +1,4 @@
-# Engineering Workflow · 0.1.2 Draft / Preview
+# Engineering Workflow · 0.1.3 Draft / Preview
 
 包内包含工程标准、模板和两个只读 Python 3.11+ 标准库脚本。直接读取 [Skill 入口](SKILL.md) 即可执行协议。工作树内的 Agent 优先共享同一个 `.agents/skills/engineering-workflow/`。按需将[项目入口片段](assets/project-agents.md)和已有 AGENTS.md 人工合并，先核对冲突并取得写入授权。
 

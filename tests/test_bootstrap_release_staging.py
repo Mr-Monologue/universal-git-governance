@@ -22,7 +22,7 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(current['release_commit'], commit)
         previous = support.read_json(support.ROOT / 'tests/fixtures/bootstrap/v3.1.0-rc.3/packages.json')
         old = {item['name']: item for item in previous['skills']}
-        changed = {'engineering-workflow': '0.1.2', 'agent-code-review': '0.1.1',
+        changed = {'engineering-workflow': '0.1.3', 'agent-code-review': '0.1.2',
                    'embedded-c-module': '0.1.3', 'embedded-project-init': '0.1.1'}
         self.assertEqual({item['name'] for item in current['skills']}, set(old) | {'software-architecture'})
         for item in current['skills']:
