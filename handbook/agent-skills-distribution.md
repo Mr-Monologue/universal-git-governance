@@ -6,7 +6,7 @@
 | Skill | 状态 | 唯一源码目录 |
 | --- | --- | --- |
 | git-governance | Stable 3.0.0 | `git-governance/` |
-| embedded-c-module | Draft / Preview 0.1.2 | `skills/embedded-c-module/` |
+| embedded-c-module | Draft / Preview 0.1.3 | `skills/embedded-c-module/` |
 | embedded-project-init | Draft / Preview 0.1.1 | `skills/embedded-project-init/` |
 | [engineering-workflow](../skills/engineering-workflow/README.md) | RC.3 为 0.1.0 Preview；下一候选为 0.1.1 Preview | `skills/engineering-workflow/` |
 | [agent-code-review](../skills/agent-code-review/README.md) | RC.3 为 0.1.0 Preview | `skills/agent-code-review/` |

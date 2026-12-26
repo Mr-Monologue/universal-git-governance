@@ -1,4 +1,4 @@
-# Embedded C Module · Draft / Preview 0.1.2
+# Embedded C Module · Draft / Preview 0.1.3
 
 [Skill 入口](SKILL.md) 提供新建与维护 C/H 模块的工作流。
 它附带 [规范](references/C_CODING_STANDARD.md)、[审查清单](references/REVIEW_CHECKLIST.md)、
@@ -78,7 +78,7 @@ Checklist、待决项和修订说明分别在同一 standards 目录维护；ref
 
 ## 已有项目升级
 
-0.1.2 Preview 在 0.1.1 只读检查之上增加手写函数定义 100% 覆盖核算。升级时向 Agent 提出：“请将本项目的 embedded-c-module 升级至已核准的 0.1.2 Preview。检查项目级安装位置、版本和本地修改，预览后升级。保留项目已有规则与设置，报告已安装、已发现、已调用和实际验证四项结果。” 历史 0.1.0 → 0.1.1 路径仍按当时固定 Release 核对。
+0.1.3 Preview 在 0.1.2 的手写函数定义覆盖检查上补充[模块行为设计与文件头示例](references/MODULE_BEHAVIOR.md)。升级时向 Agent 提出：“请将本项目的 embedded-c-module 升级至已核准的 0.1.3 Preview。检查项目级安装位置、版本和本地修改，预览后升级。保留项目已有规则与设置，报告已安装、已发现、已调用和实际验证四项结果。” 历史 0.1.0 → 0.1.1 路径仍按当时固定 Release 核对。
 
 1. Agent 从指定仓库的固定 Release 或本仓库已核验打包下载 packages.json 和对应 ZIP。核对 Tag、候选提交、包名、大小、SHA-256 和来源。安全检查 ZIP 的顶层目录、路径、类型、大小及重复条目后，在新建隔离目录解压。
 2. 读取目标 SKILL.md 的 metadata，逐路径比较当前安装与已验证旧包的完整目录和文件内容。遇到用户修改、额外文件、链接或来源不明即停止，列出差异。若安装与完整新版相同，报告已是目标版本。发现 .skill-dist 受管回执时走对应受管升级流程，勿手工覆盖或伪造回执。
