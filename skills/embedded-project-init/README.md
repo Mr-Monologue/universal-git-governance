@@ -1,6 +1,10 @@
-# Embedded Project Init · Draft / Preview 0.1.0
+# Embedded Project Init · Draft / Preview 0.1.1
 
-[Skill 入口](SKILL.md) / [Profile 指南](references/PROFILE_GUIDE.md) / [许可证](LICENSE)。
+[Skill 入口](SKILL.md) / [项目初始化模板](assets/project-setup.md) / [Profile 指南](references/PROFILE_GUIDE.md) / [许可证](LICENSE)。
+
+新建项目、接入既有工程、升级 Skill 或在新电脑恢复时，把[项目初始化模板](assets/project-setup.md)复制给 Agent 并填写已知信息。
+0.1.1 新增该模板，目录生成结果与 0.1.0 相同，清单中的 `generator_version` 仍为 0.1.0，已生成的项目无需修改。
+
 完整复制 `embedded-project-init/` 到 Agent 支持的技能目录即可独立使用；已有目录先比较，不覆盖。
 保留 assets、scripts、references 和许可证。无需原仓库、网络或第三方 Python 包；Python 3.11+，CLI 输出 UTF-8。
 本任务只在仓库外临时目录测试副本，不安装到其他工作项目。
@@ -27,6 +31,6 @@ python scripts/validate_project.py --target "Example Project" --profile firmware
 
 模板只在工程体系的 `templates/embedded-project/` 人工维护。
 在工程体系运行 `python scripts/sync_embedded_project_skill.py` 同步，`--check` 只读检测缺失、漂移和多余副本。
-assets 下 JSON 和模板都是派生副本；独立使用无需同步工具。
+assets 下 JSON、项目初始化模板和目录模板都是派生副本；独立使用无需同步工具。
 
 本 Skill 不冻结 C 编码风格；不生成许可证/版权声明、特殊硬件工程或业务实现。

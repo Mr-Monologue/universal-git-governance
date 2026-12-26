@@ -250,12 +250,12 @@ class LifecyclePreflightTests(unittest.TestCase):
         self.install(RC3)
         self.set_lock(RC3, 'notify')
         responses = dict(self.responses)
-        releases = self.releases + [dict(self.releases[-1], tag_name='v3.1.0-rc.4')]
+        releases = self.releases + [dict(self.releases[-1], tag_name='v3.1.0-rc.99')]
         responses[f'https://api.github.com/repos/{REPO}/releases?per_page=100&page=1'] = support.encoded(releases)
         before = snapshot(self.project)
         report = self.assess_updates(self.profile(tag=RC3), responses)
         self.assertEqual(report['cloud']['status'], 'UNKNOWN')
-        self.assertEqual(report['cloud']['unverified_releases'], ['v3.1.0-rc.4'])
+        self.assertEqual(report['cloud']['unverified_releases'], ['v3.1.0-rc.99'])
         self.assertFalse(any(item['action'] == 'delegate_upgrade' for item in report['actions']))
         self.assertEqual(snapshot(self.project), before)
 

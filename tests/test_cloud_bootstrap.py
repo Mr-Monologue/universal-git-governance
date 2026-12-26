@@ -83,7 +83,8 @@ class BootstrapTests(unittest.TestCase):
         self.run_install(True)
         result = self.run_install(True)
         self.assertTrue(all(s['result'].startswith('UNCHANGED') for s in result['skills']))
-        for name in support.EXPECTED:
+        self.assertEqual(len(result['skills']), 5)
+        for name in self.catalog['releases'][self.tag]['inventories']:
             dist.verify(name, self.project / '.agents/skills')
         self.assertTrue(all(s['DISCOVERED'] == s['INVOKED'] == 'NOT RUN' for s in result['skills']))
 

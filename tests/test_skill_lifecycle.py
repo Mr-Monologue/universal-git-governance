@@ -123,6 +123,55 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(local['skills'][name]['receipt'], 'VERIFIED')
         self.assertEqual(local['skills'][name]['status'], 'MATCHED')
 
+    def test_rc4_project_selective_candidate_migration_and_recovery(self):
+        """Serve real pinned RC.4 bytes and a local staging fixture, never a simulated public release."""
+        from scripts import stage_bootstrap_release as stage
+
+        previous, candidate = 'v3.1.0-rc.4', 'v3.1.0-rc.6'
+        names = tuple(row['name'] for row in self.manifests[previous]['skills'])
+        self.assertEqual(len(names), 5)
+        self.assertNotIn('software-architecture', names)
+        assets = stage.stage_assets(support.ROOT, candidate, 'b' * 40)
+        raw = assets['bootstrap-v1.json']
+        self.catalog = bootstrap.discover(raw, support.sha(raw), REPO)
+        current = bootstrap.validate_manifest(self.catalog, candidate, assets['packages.json'])
+        self.manifests = {**self.manifests, candidate: current}
+        base = f'https://github.com/{REPO}/releases/download/{candidate}/'
+        api = f'https://api.github.com/repos/{REPO}/releases/tags/{candidate}'
+        metadata = [{'name': k, 'size': len(v), 'browser_download_url': base + k}
+                    for k, v in assets.items()]
+        self.responses = {**self.responses, **{base + k: v for k, v in assets.items()},
+                          api: support.encoded(dict(tag_name=candidate, draft=False,
+                                                    prerelease=True, assets=metadata))}
+        rules = self.project / 'AGENTS.md'
+        rules.write_bytes(b'Custom local instructions')
+        self.install(previous, names, rules=['AGENTS.md'])
+        original = file_bytes(self.project)
+        with self.assertRaises(ValueError):
+            bootstrap.resolve(self.catalog, previous, ['software-architecture@0.1.0'],
+                              'preview', self.responses.__getitem__)
+        plan = self.preview(candidate, names)
+        self.assertEqual(original, file_bytes(self.project))
+        stable = self.skills / 'git-governance/SKILL.md'
+        timestamp = stable.stat().st_mtime_ns
+        with self.assertRaisesRegex(ValueError, 'rule impact'):
+            self.execute(plan, candidate, names)
+        plan = self.preview(candidate, names, rule_approval=True)
+        result = self.execute(plan, candidate, names, rule_approval=True)
+        self.assertEqual(result['status'], 'SUCCESS')
+        self.assertEqual(stable.stat().st_mtime_ns, timestamp)
+        for name in names:
+            self.assert_installed(previous if name == 'git-governance' else candidate, name)
+        self.assertFalse((self.skills / 'software-architecture').exists())
+        self.assertEqual(rules.read_bytes(), original[Path('AGENTS.md')])
+
+        changed = tuple(name for name in names if name != 'git-governance')
+        rollback = self.preview(previous, changed, 'rollback', rule_approval=True)
+        self.assertEqual(self.execute(rollback, previous, changed, 'rollback', rule_approval=True)['status'], 'SUCCESS')
+        for name in names:
+            self.assert_installed(previous, name)
+        self.assertEqual(rules.read_bytes(), original[Path('AGENTS.md')])
+
     def test_exact_upgrade_and_historical_rollback(self):
         self.install()
         before = file_bytes(self.project)

@@ -2,7 +2,7 @@
 name: engineering-workflow
 description: 按工程任务契约启动、分工、审查、定向修复、架构复审和交接。当用户要求推进工程任务、统筹 Agent、恢复已有任务或判断是否可以验收时使用。
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
   status: "draft"
 ---
 
@@ -15,6 +15,8 @@ metadata:
 先确定当前模块、阶段 S0–S4、本人角色和用户授权。根据[阶段标准](references/ENGINEERING_WORKFLOW_STANDARD.md)写下当前必须跑通的功能及必要保护。以下动作用自然语言触发，执行者按需运行本包中的脚本。
 
 每次交回先按[任务契约](references/TASK_CONTRACT.md)轻量核对节点、实际 Diff、功能与质量证据、制品来源及交付状态。按风险确定 R0–R3。先查强制要求和危险测试前提，普通 Commit 或 HEX 交付不触发全面审查。已知原因直接派修。
+
+拟订契约时，若改变跨模块权责或共享状态语义，沿项目设计记录确认决策方与一个边界反例，可按需用 software-architecture。模块内部生命周期和异步行为可选读 embedded-c-module 设计手记。交接时只传递受影响的约定与证据，核实实际偏离。普通局部修改沿用既有流程，无需额外 Skill 或审批。
 
 1. **START**　按[任务契约](references/TASK_CONTRACT.md)让目标、范围内外、正式约束、验收 ID、验证方法、权限、修复预算和停止点可见。短任务填写[单页契约](assets/task-contract.md)。跨模块或跨会话时复制[契约](assets/task-contract.json)和[状态](assets/task-state.json)，用实际姓名、基线及授权替换示例值。执行[角色就绪检查](references/ROLE_SKILL_DEPLOYMENT.md)，确认当前工作树和会话能取得所需能力，先处理影响本次动作的缺口。
 2. **DELEGATE**　Orchestrator 给 Implementer 一段可单独执行的任务说明，带上契约版本、阶段、当前节点、本轮功能、允许修改的范围、质量底线、实际验收步骤、范围外事项及停止位置。Implementer 先跑通最小链路，再报告候选 Diff、实测输入输出和未执行项。完成有意义节点后按授权保存 Feature Commit；阶段提交不是验收声明。

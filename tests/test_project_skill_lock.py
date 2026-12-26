@@ -120,7 +120,7 @@ class SkillLockTests(unittest.TestCase):
         self.assertEqual(local['status'], 'UNLOCKED')
         row = local['skills']['embedded-c-module']
         self.assertEqual(row['status'], 'UNMANAGED')
-        self.assertEqual(set(row['matching_releases']), {RC2, RC3})
+        self.assertEqual(set(row['matching_releases']), {RC2, RC3, 'v3.1.0-rc.4'})
         self.assertEqual(snapshot(self.project), before)
         self.lock(RC2, apply=True)
         after = snapshot(self.project)
@@ -132,11 +132,11 @@ class SkillLockTests(unittest.TestCase):
         self.assertEqual(cloud['updates'], [])
         self.assertEqual(cloud['conflicts'], [])
         self.assertEqual({i['name'] for i in cloud['new_skills']}, {'engineering-workflow', 'agent-code-review'})
-        unknown = dict(self.metadata[RC3], tag_name='v3.1.0-rc.4')
+        unknown = dict(self.metadata[RC3], tag_name='v3.1.0-rc.99')
         with_unverified = self.query([RC3, RC2], extra=[unknown])
         self.assertEqual(with_unverified['status'], 'UNKNOWN')
         self.assertEqual(set(with_unverified['checked_releases']), {RC2, RC3})
-        self.assertEqual(with_unverified['unverified_releases'], ['v3.1.0-rc.4'])
+        self.assertEqual(with_unverified['unverified_releases'], ['v3.1.0-rc.99'])
         self.assertEqual(with_unverified['updates'], [])
         self.assertEqual(snapshot(self.project), after)
 

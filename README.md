@@ -38,9 +38,9 @@
 [Task 011 收口索引](handbook/skill-native-acceptance-summary.md) 记录 Codex C01—C04 PASS 及原始 C02 日志损坏限制，保留 Task 008 失败历史。
 [稳定候选评审](handbook/skill-stable-readiness.md) 与 [发行准备](handbook/release-candidate-notes.md)
 仅为评审和提案，不代表 Stable 或 Release 批准。
-[embedded-c-module](skills/embedded-c-module/README.md) 为 **Draft / Preview 0.1.2**，
+[embedded-c-module](skills/embedded-c-module/README.md) 为 **Draft / Preview 0.1.3**，
 提供独立分发的模块开发工作流与 C/H 骨架生成器；使用已批准默认风格，并要求手写函数定义 Doxygen 覆盖，Skill 仍为 Draft / Preview。
-[embedded-project-init](skills/embedded-project-init/README.md) 为 **Draft / Preview 0.1.0**，
+[embedded-project-init](skills/embedded-project-init/README.md) 为 **Draft / Preview 0.1.1**，
 提供 firmware、embedded-fullstack、robotics 三种工程目录骨架，支持 Dry Run、冲突保护、幂等生成和只读验证。
 完整复制 Skill 后可在仓库外使用 Python 3.11+ 标准库运行；不自动执行 Git 或安装到其他工程。
 模板及 Profile 的唯一人工维护源为 [embedded-project](templates/embedded-project/README.md)，分发副本通过同步检查保持一致。
@@ -48,9 +48,13 @@
 
 v3.1.0-rc.2 的质量工具、升级步骤及维护队列见 [候选发行说明](handbook/embedded-c-quality-preview.md)。
 
+## 从工程问题开始
+
+先看[设计总纲](DESIGN.md)。新建、接管、迁移或恢复可使用[项目接入卡](templates/embedded-project/project-setup.md)。跨模块问题按需使用 [software-architecture](skills/software-architecture/SKILL.md) 0.1.0 Preview，局部行为参考[模块设计手记](standards/embedded-c/MODULE_BEHAVIOR.md)。这些是源码候选能力，公开安装以批准的发行清单为准。
+
 ## 云端自然语言安装
 
-五包 Preview 的项目根部署、AGENTS.md 与 Cursor Rules 启用步骤见 [RC.3 项目部署入口](templates/workflow/project-deployment.md)。
+各发行的项目根部署、AGENTS.md 与 Cursor Rules 启用步骤见 [项目部署入口](templates/workflow/project-deployment.md)。
 
 可让 Agent 根据任务选择所需 Skill，从固定 GitHub Release 下载并校验后安装到项目 `.agents/skills/`。
 见 [Cloud-First 使用规范与可复制示例](handbook/cloud-first-agent-onboarding.md)，无需用户手动运行安装命令。
@@ -59,8 +63,8 @@ v3.1.0-rc.2 的质量工具、升级步骤及维护队列见 [候选发行说明
 
 ## 安装 Skill
 
-[Engineering Workflow](skills/engineering-workflow/README.md) 0.1.2 Preview 本地候选支持多节点交付、审查门禁与制品核验。RC.4 冻结版本仍为 0.1.1。
-[Agent Code Review](skills/agent-code-review/README.md) 0.1.1 Draft / Preview 本地候选支持按契约范围只读代码审查、定向复审和变更解释；可重放[八个审查场景](examples/review/README.md)。
+[Engineering Workflow](skills/engineering-workflow/README.md) 0.1.3 Preview 本地候选支持多节点交付、审查门禁与制品核验。RC.4 冻结版本仍为 0.1.1。
+[Agent Code Review](skills/agent-code-review/README.md) 0.1.2 Draft / Preview 本地候选支持按契约范围只读代码审查、定向复审和变更解释；可重放[八个审查场景](examples/review/README.md)。
 本地 Catalog 中各 Skill 的可重现打包与受控安装见 [分发与兼容性手册](handbook/agent-skills-distribution.md)
 及 [Skill Catalog](catalog/skills.json)。`python scripts/skill_dist.py list` 可查看状态；
 安装、升级、移除默认仅预览，必须指定目标并显式 `--apply` 才会修改。下述 v3.0.0 旧安装入口保持兼容。
